@@ -5,6 +5,7 @@
 - Source: https://github.com/acoyfellow/amber
 - Install: npm install github:acoyfellow/amber effect
 - Benchmarks: https://amber.customer0.dev/benchmarks
+- Swarm demo: https://amber.customer0.dev/swarm (POST /api/swarm returns { items: [{ note, label, by, route: Decided | Escalated { pauseBytes }, verdict: Pass | Reject { expected }, events }], programs, pauses, passed, ms })
 
 ## API
 

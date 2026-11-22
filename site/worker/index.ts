@@ -12,6 +12,8 @@ import { StateMachineProgram } from "./bench/state-machine";
 import { BenchStore } from "./bench/store";
 import { BenchProgress, BenchWorkflow } from "./bench/workflow";
 import { Program } from "./program";
+import { SWARM_PATH, SwarmRunJson } from "../shared/swarm";
+import { runSwarm } from "./swarm";
 
 export { ReplayRunner };
 
@@ -199,6 +201,8 @@ export default {
 		const route = REST_ROUTE.exec(url.pathname);
 
 		if (route !== null) return rest(request, env, route[1] ?? "", route[2]);
+
+		if (url.pathname === SWARM_PATH) return request.method === "POST" ? json(200, Schema.encodeSync(SwarmRunJson)(await runSwarm())) : refuse(405, `POST ${SWARM_PATH}`);
 
 		const benchRoute = BENCH_ROUTE.exec(url.pathname);
 
