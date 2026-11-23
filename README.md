@@ -90,7 +90,7 @@ Every call returns an `Outcome`:
 | --- | --- |
 | `Waiting` | Stopped at an external tool. Has `name`, `args`, `token`, `step`, `deadline`. Show it to a human, then call `answer(token, value)`. |
 | `Running` | A long synchronous loop used its tick budget. An alarm continues it. |
-| `Finished` | Has `result`, the script's last expression. |
+| `Finished` | Has `result`, the script's last expression. A bare `{ a, b: 1 }` on the last line counts as an object, not a block. |
 | `Failed` | Has `error` and `message`: a script exception, `SnapshotTooLarge`, or `Lost`. |
 
 A complete runnable Worker is in [`examples/approvals`](examples/approvals).

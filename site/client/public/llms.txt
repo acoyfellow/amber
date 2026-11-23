@@ -10,6 +10,7 @@
 ## API
 
 - DurableScript({ programId, storage, wasm, tools }): run(source), answer(token, value), alarm(), recover(), fork(), status()
+- A bare object on the last line is the result: amber wraps a trailing { a, b: 1 } in parentheses, so it is not read as a block. Real blocks (if, for, function bodies, labels) are left alone.
 - Program states: running, sliced, waiting, finished, failed. TRANSITIONS lists the allowed moves and canTransition(from, to) checks one; finished and failed are final, and waiting only moves to running. An illegal move throws IllegalTransition. run() starts over from any state.
 - read(schema, fn): runs inline, no snapshot; may repeat after a crash
 - write(schema, fn): snapshot first, gets an idempotency key; delivered at least once, deduplicate on the key
