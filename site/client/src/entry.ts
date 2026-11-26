@@ -1,62 +1,29 @@
-import { Runtime } from "foldkit";
-import { BenchMessage, BenchModel, benchUpdate, initialBenchModel, LoadBoard, LoadCodemode } from "./bench/app";
-import { benchView } from "./bench/view";
-import { initialSwarmModel, SwarmMessage, SwarmModel, swarmUpdate } from "./swarm/app";
-import { swarmView } from "./swarm/view";
-import { Flags, flags, init } from "./main";
-import { Message } from "./message";
-import { Model } from "./model";
+import { BrowserHost } from "@effect/ui/html";
+import { Effect, Layer } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { BenchCommandsLive, BenchPage } from "./bench/app";
+import { ProgramCommandsLive } from "./command";
+import { DungeonCommandsLive } from "./dungeon/app";
+import { flags, Playground } from "./main";
 import { ProgramClientLive } from "./rpc";
-import type { ProgramClient } from "./rpc";
-import type { Flags as StartupFlags } from "./main";
-import { subscriptions } from "./subscriptions";
-import { update } from "./update";
-import { view } from "./view";
+import { RunSwarm, SwarmPage } from "./swarm/app";
 
 const container = document.getElementById("root");
 
-const runPlayground = (): void => {
-	const application = Runtime.makeApplication<Model, Message, StartupFlags, ProgramClient>({
-		Model,
-		Flags,
-		init,
-		update,
-		view,
-		subscriptions,
-		resources: ProgramClientLive,
-		container,
-		devTools: { Message },
-	});
+if (container !== null) {
+	const pathname = globalThis.location.pathname;
 
-	Runtime.run(application, { flags });
-};
+	if (/^\/benchmarks\/?$/.test(pathname)) {
+		const Main = BrowserHost.mount(BenchPage, {}, container).pipe(Layer.provide(BenchCommandsLive.pipe(Layer.provide(FetchHttpClient.layer))));
 
-const runBenchmarks = (): void => {
-	const application = Runtime.makeApplication<BenchModel, BenchMessage>({
-		Model: BenchModel,
-		init: () => ({ model: initialBenchModel, commands: [LoadBoard(), LoadCodemode()] }),
-		update: benchUpdate,
-		view: benchView,
-		container,
-		devTools: { Message: BenchMessage },
-	});
+		Layer.launch(Main).pipe(Effect.runFork);
+	} else if (/^\/swarm\/?$/.test(pathname)) {
+		const Main = BrowserHost.mount(SwarmPage, {}, container).pipe(Layer.provide(RunSwarm.layer.pipe(Layer.provide(FetchHttpClient.layer))));
 
-	Runtime.run(application);
-};
+		Layer.launch(Main).pipe(Effect.runFork);
+	} else {
+		const Main = BrowserHost.mount(Playground, flags, container).pipe(Layer.provide(Layer.mergeAll(ProgramCommandsLive, DungeonCommandsLive).pipe(Layer.provide(ProgramClientLive))));
 
-const runSwarmPage = (): void => {
-	const application = Runtime.makeApplication<SwarmModel, SwarmMessage>({
-		Model: SwarmModel,
-		init: () => ({ model: initialSwarmModel }),
-		update: swarmUpdate,
-		view: swarmView,
-		container,
-		devTools: { Message: SwarmMessage },
-	});
-
-	Runtime.run(application);
-};
-
-if (/^\/benchmarks\/?$/.test(globalThis.location.pathname)) runBenchmarks();
-else if (/^\/swarm\/?$/.test(globalThis.location.pathname)) runSwarmPage();
-else runPlayground();
+		Layer.launch(Main).pipe(Effect.runFork);
+	}
+}

@@ -1,12 +1,11 @@
+import { Command, Head, UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
 import { Effect, Option, Schema } from "effect";
-import type { Update } from "foldkit";
-import { Command } from "foldkit";
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { defineMessageUnion } from "foldkit/message";
-import { defineTaggedUnion } from "foldkit/schema";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { isEscalated, SWARM_PATH, SwarmRun } from "../../../shared/swarm";
+import { swarmView } from "./view";
 
-export const SwarmPhase = defineTaggedUnion({
+export const SwarmPhase = UiSchema.TaggedEnum({
 	Idle: {},
 	Running: {},
 	Done: { run: SwarmRun, open: Schema.Option(Schema.Number) },
@@ -15,13 +14,13 @@ export const SwarmPhase = defineTaggedUnion({
 
 export type SwarmPhase = typeof SwarmPhase.Type;
 
-export const isSwarmRunning = SwarmPhase.isAnyOf(["Running"]);
+export const isSwarmRunning = SwarmPhase.is("Running");
 
 export const SwarmModel = Schema.Struct({ phase: SwarmPhase });
 
 export type SwarmModel = typeof SwarmModel.Type;
 
-export const SwarmMessage = defineMessageUnion({
+export const SwarmMessage = UiSchema.TaggedEnum({
 	ClickedRun: {},
 	ClickedItem: { index: Schema.Number },
 	GotRun: { run: SwarmRun },
@@ -30,20 +29,26 @@ export const SwarmMessage = defineMessageUnion({
 
 export type SwarmMessage = typeof SwarmMessage.Type;
 
-export const RunSwarm = Command.define("RunSwarm", {
-	messages: [SwarmMessage.GotRun, SwarmMessage.FailedRun],
-	execute: HttpClient.post(SWARM_PATH).pipe(
-		Effect.flatMap(HttpClientResponse.filterStatusOk),
-		Effect.flatMap(HttpClientResponse.schemaBodyJson(SwarmRun)),
-		Effect.map((run) => SwarmMessage.GotRun({ run })),
-		Effect.catch((error) => Effect.succeed(SwarmMessage.FailedRun({ reason: error.message }))),
-		Effect.provide(FetchHttpClient.layer),
-	),
-});
+export class RunSwarm extends Command.Service<RunSwarm>()("amber/RunSwarm", {
+	args: {},
+	success: SwarmMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.gen(function* () {
+			const client = yield* HttpClient.HttpClient;
+
+			return () =>
+				client.post(SWARM_PATH).pipe(
+					Effect.flatMap(HttpClientResponse.filterStatusOk),
+					Effect.flatMap(HttpClientResponse.schemaBodyJson(SwarmRun)),
+					Effect.map((run) => SwarmMessage.GotRun({ run })),
+					Effect.catch((error) => Effect.succeed(SwarmMessage.FailedRun({ reason: error.message }))),
+				);
+		}),
+	);
+}
 
 export const initialSwarmModel: SwarmModel = { phase: SwarmPhase.Idle() };
-
-type SwarmReturn = Update.Return<SwarmModel, SwarmMessage>;
 
 const firstPaused = (run: SwarmRun): Option.Option<number> => {
 	const index = run.items.findIndex((item) => isEscalated(item.route));
@@ -53,16 +58,24 @@ const firstPaused = (run: SwarmRun): Option.Option<number> => {
 
 const toggle = (open: Option.Option<number>, index: number): Option.Option<number> => (Option.contains(open, index) ? Option.none() : Option.some(index));
 
-export const swarmUpdate = (model: SwarmModel, message: SwarmMessage): SwarmReturn =>
-	SwarmMessage.match<SwarmReturn>(message, {
-		ClickedRun: () => (isSwarmRunning(model.phase) ? { model } : { model: { phase: SwarmPhase.Running() }, commands: [RunSwarm()] }),
-		ClickedItem: ({ index }) =>
-			SwarmPhase.match(model.phase, {
-				Done: ({ run, open }) => ({ model: { phase: SwarmPhase.Done({ run, open: toggle(open, index) }) } }),
-				Idle: () => ({ model }),
-				Running: () => ({ model }),
-				Failed: () => ({ model }),
+export const SwarmPage = Html.component({
+	name: "SwarmPage",
+	model: SwarmModel,
+	message: SwarmMessage,
+}).make({
+	init: () => initialSwarmModel,
+	update: {
+		ClickedRun: ($) => (isSwarmRunning($.model.phase) ? $.model : $.evolve({ phase: SwarmPhase.Running() }).run(RunSwarm.make({}))),
+		ClickedItem: ($, { index }) =>
+			SwarmPhase.match($.model.phase, {
+				Done: ({ run, open }) => ({ phase: SwarmPhase.Done({ run, open: toggle(open, index) }) }),
+				Idle: () => $.model,
+				Running: () => $.model,
+				Failed: () => $.model,
 			}),
-		GotRun: ({ run }) => ({ model: { phase: SwarmPhase.Done({ run, open: firstPaused(run) }) } }),
-		FailedRun: ({ reason }) => ({ model: { phase: SwarmPhase.Failed({ reason }) } }),
-	});
+		GotRun: (_, { run }) => ({ phase: SwarmPhase.Done({ run, open: firstPaused(run) }) }),
+		FailedRun: (_, { reason }) => ({ phase: SwarmPhase.Failed({ reason }) }),
+	},
+	head: () => [Head.title("amber · swarm")],
+	view: swarmView,
+});

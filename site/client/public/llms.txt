@@ -1,11 +1,13 @@
 # amber
 
-> Pause code your agent wrote. An agent writes a script; the script calls tool() and freezes mid-loop until a human or a webhook answers. The whole running program, heap and call stack, is saved in a Cloudflare Durable Object and resumed. Nothing is replayed, so the script does not have to be deterministic.
+> A Cloudflare Durable Object harness for code your agent wrote. An agent writes a script; the script calls tool() and freezes mid-loop until a human or a webhook answers. Atomic SQLite commits, alarm loop slicing, crash recovery, read/write/external with idempotency keys, write gates, inspect(), and fork() come wired in. Nothing is replayed, so the script does not have to be deterministic.
 
 - Source: https://github.com/acoyfellow/amber
 - Install: npm install github:acoyfellow/amber effect
 - Benchmarks: https://amber.customer0.dev/benchmarks
 - Swarm demo: https://amber.customer0.dev/swarm (POST /api/swarm returns { items: [{ note, label, by, route: Decided | Escalated { pauseBytes }, verdict: Pass | Reject { expected }, events }], programs, pauses, passed, ms })
+- Coding-agent example: examples/pi (pi extension with amber_run, amber_status and /amber; 5-run release bench: 5/5 shipped both ways, 1 turn vs 2.8, 37,246 tokens vs 88,868, $0.051 vs $0.065, exact-command approvals vs plan approvals)
+- Related: for a pure-JS resumable VM in Node or Bun with async/await and AbortSignal (you bring storage and policies), see https://psychoscript.com. For hand-written workflows, use Cloudflare Workflows, the Agents SDK, or a plain Durable Object.
 
 ## API
 
@@ -25,4 +27,4 @@
 ## Limits
 
 - Scripts have no npm packages, no fetch, no timers; everything outside goes through tools
-- Experimental, version 0.1
+- Experimental, version 0.2; synchronous tool() only (no await, no tool() inside callbacks like map/forEach)

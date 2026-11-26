@@ -1,8 +1,8 @@
-import { Option } from "effect";
-import { Command, given, message, model, story } from "foldkit/story";
+import { Story } from "@effect/ui/testing";
+import { Effect, Option } from "effect";
 import { describe, expect, test } from "vitest";
 import { Decided, Escalated, Pass, Reject, type SwarmRun } from "../../../shared/swarm";
-import { initialSwarmModel, RunSwarm, SwarmMessage, SwarmPhase, swarmUpdate } from "./app";
+import { RunSwarm, SwarmMessage, SwarmPage, SwarmPhase } from "./app";
 
 const run: SwarmRun = {
 	items: [
@@ -15,34 +15,39 @@ const run: SwarmRun = {
 	ms: 60,
 };
 
+const runStory = (body: (s: Story.Steps<typeof SwarmPage>) => void): void =>
+	Effect.gen(function* () {
+		const s = yield* Story.make(SwarmPage, {});
+
+		body(s);
+	}).pipe(Effect.scoped, Effect.runSync);
+
 describe("swarm page", () => {
 	test("a run goes Idle, Running, Done and opens the first paused note", () => {
-		story(
-			swarmUpdate,
-			given(initialSwarmModel),
-			message(SwarmMessage.ClickedRun()),
-			model((current) => expect(current.phase).toEqual(SwarmPhase.Running())),
-			Command.resolve(RunSwarm(), SwarmMessage.GotRun({ run })),
-			model((current) => expect(current.phase).toEqual(SwarmPhase.Done({ run, open: Option.some(1) }))),
-			message(SwarmMessage.ClickedItem({ index: 1 })),
-			model((current) => expect(current.phase).toEqual(SwarmPhase.Done({ run, open: Option.none() }))),
-		);
+		runStory((s) => {
+			s.send(SwarmMessage.ClickedRun());
+			expect(s.model.phase).toEqual(SwarmPhase.Running());
+			s.resolve(RunSwarm, SwarmMessage.GotRun({ run }));
+			expect(s.model.phase).toEqual(SwarmPhase.Done({ run, open: Option.some(1) }));
+			s.send(SwarmMessage.ClickedItem({ index: 1 }));
+			expect(s.model.phase).toEqual(SwarmPhase.Done({ run, open: Option.none() }));
+		});
 	});
 
 	test("a second click while running does nothing", () => {
-		expect(swarmUpdate({ phase: SwarmPhase.Running() }, SwarmMessage.ClickedRun())).toEqual({ model: { phase: SwarmPhase.Running() } });
+		runStory((s) => {
+			s.given({ phase: SwarmPhase.Running() }).send(SwarmMessage.ClickedRun()).expectNone();
+			expect(s.model).toEqual({ phase: SwarmPhase.Running() });
+		});
 	});
 
 	test("a failed run can be tried again", () => {
-		story(
-			swarmUpdate,
-			given(initialSwarmModel),
-			message(SwarmMessage.ClickedRun()),
-			Command.resolve(RunSwarm(), SwarmMessage.FailedRun({ reason: "offline" })),
-			model((current) => expect(current.phase).toEqual(SwarmPhase.Failed({ reason: "offline" }))),
-			message(SwarmMessage.ClickedRun()),
-			model((current) => expect(current.phase).toEqual(SwarmPhase.Running())),
-			Command.resolve(RunSwarm(), SwarmMessage.GotRun({ run })),
-		);
+		runStory((s) => {
+			s.send(SwarmMessage.ClickedRun()).resolve(RunSwarm, SwarmMessage.FailedRun({ reason: "offline" }));
+			expect(s.model.phase).toEqual(SwarmPhase.Failed({ reason: "offline" }));
+			s.send(SwarmMessage.ClickedRun());
+			expect(s.model.phase).toEqual(SwarmPhase.Running());
+			s.resolve(RunSwarm, SwarmMessage.GotRun({ run }));
+		});
 	});
 });
