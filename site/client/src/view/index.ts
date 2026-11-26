@@ -3,6 +3,7 @@ import { Option } from "effect";
 import { isWaiting } from "../../../shared/protocol";
 import { Message } from "../message";
 import type { Model, PlayTab } from "../model";
+import { siteFooter } from "./footer";
 import { playground } from "./playground";
 import { CARD, code, eyebrow, type H, inline, link, type Node, PRIMARY, REPO, SECONDARY, sectionTitle } from "./ui";
 
@@ -213,18 +214,6 @@ const compareSection = (h: H) => {
 	);
 };
 
-const footer = (h: H) =>
-	h.footer.class("border-t border-line").children(
-		h.div.class("mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-8 text-[13px] text-faint sm:px-5").children(
-			h.span.children("Built on ", link(h, "dquickts", "https://github.com/stencil-hq/dquickts", "underline hover:text-ink"), " (QuickJS in WASM)."),
-			h.span.class("ml-auto flex items-center gap-4").children(
-				link(h, "Brand", "/brand/", "underline hover:text-ink"),
-				link(h, "GitHub", REPO, "underline hover:text-ink"),
-				h.span.children("Effect v4 · @effect/ui · Cloudflare Durable Objects · MIT"),
-			),
-		),
-	);
-
 export const pageTitle = (model: Model): string =>
 	Option.exists(Option.flatMap(model.snapshot, (snapshot) => snapshot.outcome), isWaiting) ? "amber · waiting for you" : "amber: pause code your agent wrote";
 
@@ -232,5 +221,5 @@ export const pageView = <R1, R2>(h: H, model: Model, agent: View.Content<Message
 	h.div.class("min-h-full").children(
 		header(h),
 		h.main.children(hero(h, agent), useSection(h), playSection(h, model, dungeon), compareSection(h)),
-		footer(h),
+		siteFooter(h),
 	);

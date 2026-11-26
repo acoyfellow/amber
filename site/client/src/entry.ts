@@ -34,3 +34,22 @@ if (container !== null) {
 if ("serviceWorker" in navigator && globalThis.location.protocol === "https:") {
 	navigator.serviceWorker.register("/sw.js").catch(() => undefined);
 }
+
+const syncPeek = () => {
+	const peek = document.querySelector<HTMLElement>(".peek");
+
+	if (peek === null) return;
+
+	const rect = peek.getBoundingClientRect();
+	const view = window.innerHeight;
+	const progress = Math.min(1, Math.max(0, (view - rect.bottom + 40) / (rect.height + 40)));
+	const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+	peek.style.setProperty("--peek", String(end ? 1 : progress));
+	peek.classList.toggle("settled", end);
+};
+
+window.addEventListener("scroll", syncPeek, { passive: true });
+
+window.addEventListener("resize", syncPeek);
+
+requestAnimationFrame(syncPeek);

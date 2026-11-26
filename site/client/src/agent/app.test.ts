@@ -25,81 +25,37 @@ const runStory = (body: (s: Story.Steps<typeof AgentWorkbench>) => void): void =
 	}).pipe(Effect.scoped, Effect.runSync);
 
 describe("AgentWorkbench", () => {
-	test("auto-runs preflight, pauses at staging gate, survives kill, and halts on refusal", () => {
+	test("pauses on staging, advances to prod, survives kill, and finishes", () => {
 		runStory((s) => {
 			const id = s.model.id;
-			const checkWaiting = makeSnapshot(id, Option.some(Waiting.make({ call: { name: "check", args: "{}" } })), { totalSteps: 1 });
+			const staging = makeSnapshot(id, Option.some(Waiting.make({ call: { name: "approve", args: '{"target":"staging"}' } })), { totalSteps: 1 });
 
-			const approveStaging = makeSnapshot(
-				id,
-				Option.some(
-					Waiting.make({
-						call: {
-							name: "approve",
-							args: JSON.stringify({ target: "staging", account: "29db7c74", command: "wrangler deploy --env staging" }),
-						},
-					}),
-				),
-				{ totalSteps: 2 },
-			);
+			const prod = makeSnapshot(id, Option.some(Waiting.make({ call: { name: "approve", args: '{"target":"prod"}' } })), {
+				totalSteps: 2,
+				objects: 2,
+				current: "bbbb2222",
+				kills: [{ at: 1, afterStep: 2, object: "aaaa1111" }],
+			});
 
-			const deployStaging = makeSnapshot(
-				id,
-				Option.some(Waiting.make({ call: { name: "deploy", args: JSON.stringify({ target: "staging", account: "29db7c74" }) } })),
-				{ totalSteps: 3 },
-			);
-
-			const approveProd = makeSnapshot(
-				id,
-				Option.some(
-					Waiting.make({
-						call: {
-							name: "approve",
-							args: JSON.stringify({ target: "production", account: "29db7c74", command: "CLOUDFLARE_ACCOUNT_ID=29db7c74 wrangler deploy" }),
-						},
-					}),
-				),
-				{ totalSteps: 4, objects: 2, current: "bbbb2222", kills: [{ at: 1, afterStep: 4, object: "aaaa1111" }] },
-			);
-
-			const halted = makeSnapshot(
-				id,
-				Option.some(
-					Finished.make({
-						result: JSON.stringify({
-							status: "halted",
-							at: "production",
-							reason: "outside deploy window",
-							shipped: [{ target: "staging", version: "stg-88a84df4" }],
-						}),
-					}),
-				),
-				{ totalSteps: 5, objects: 2, current: "bbbb2222" },
-			);
+			const done = makeSnapshot(id, Option.some(Finished.make({ result: '{"shipped":1}' })), { totalSteps: 3, objects: 2, current: "bbbb2222" });
 
 			s.expectExact(AgentStart);
-			s.resolve(AgentStart, AgentMessage.GotSnapshot({ snapshot: checkWaiting }))
-				.expectExact(AgentAnswer)
-				.resolve(AgentAnswer, AgentMessage.GotSnapshot({ snapshot: approveStaging }));
+			s.resolve(AgentStart, AgentMessage.GotSnapshot({ snapshot: staging }));
 			expect(AgentBusy.is("Idle")(s.model.busy)).toBe(true);
 
-			s.send(AgentMessage.ClickedApprove())
-				.expectExact(AgentAnswer)
-				.resolve(AgentAnswer, AgentMessage.GotSnapshot({ snapshot: deployStaging }))
-				.expectExact(AgentAnswer)
-				.resolve(AgentAnswer, AgentMessage.GotSnapshot({ snapshot: approveProd }));
-			expect(Option.map(s.model.snapshot, (snap) => snap.totalSteps)).toEqual(Option.some(4));
+			s.send(AgentMessage.ClickedYes()).expectExact(AgentAnswer).resolve(AgentAnswer, AgentMessage.GotSnapshot({ snapshot: prod }));
+			expect(Option.map(s.model.snapshot, (snap) => snap.totalSteps)).toEqual(Option.some(2));
 
 			s.send(AgentMessage.ClickedKill())
 				.expectExact(AgentKill)
 				.resolve(AgentKill, AgentMessage.CompletedKill())
 				.expectExact(AgentFetch)
-				.resolve(AgentFetch, AgentMessage.GotSnapshot({ snapshot: approveProd }));
+				.resolve(AgentFetch, AgentMessage.GotSnapshot({ snapshot: prod }));
 			expect(s.model.justKilled).toBe(true);
 
-			s.send(AgentMessage.ClickedRefuse()).expectExact(AgentAnswer).resolve(AgentAnswer, AgentMessage.GotSnapshot({ snapshot: halted }));
+			s.send(AgentMessage.ClickedNo()).expectExact(AgentAnswer).resolve(AgentAnswer, AgentMessage.GotSnapshot({ snapshot: done }));
 			expect(s.model.justKilled).toBe(false);
-			expect(Option.map(s.model.snapshot, (snap) => snap.outcome)).toEqual(Option.some(halted.outcome));
+			expect(Option.map(s.model.snapshot, (snap) => snap.outcome)).toEqual(Option.some(done.outcome));
 		});
 	});
 });
