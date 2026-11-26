@@ -203,11 +203,19 @@ describe("fork", () => {
 });
 
 describe("tool() inside a callback", () => {
-	test("throws NotPausable with a hint to use a for...of loop", async () => {
+	test("pauses normally inside forEach", async () => {
 		const { script } = scriptWith({ ask: external(Schema.Struct({ id: Schema.Number })) });
-		const outcome = await script.run(`let m = ""; try { [1, 2].forEach((id) => tool("ask", { id })); } catch (e) { m = e.name + ": " + e.message; } ({ m })`);
+		const first = asWaiting(await script.run(`const xs = []; [1, 2].forEach((id) => xs.push(tool("ask", { id }))); ({ xs })`));
+		const second = asWaiting(await script.answer(first.token, "a"));
 
-		expect(outcome).toMatchObject({ _tag: "Finished", result: { m: expect.stringMatching(/^NotPausable: tool\("ask"\) was called inside a callback.*for\.\.\.of/) } });
+		expect(await script.answer(second.token, "b")).toEqual({ _tag: "Finished", result: { xs: ["a", "b"] } });
+	});
+
+	test("throws NotPausable inside a native callback like sort", async () => {
+		const { script } = scriptWith({ ask: external(Schema.Struct({ id: Schema.Number })) });
+		const outcome = await script.run(`let m = ""; try { [2, 1].sort((id) => tool("ask", { id })); } catch (e) { m = e.name + ": " + e.message; } ({ m })`);
+
+		expect(outcome).toMatchObject({ _tag: "Finished", result: { m: expect.stringMatching(/^NotPausable: tool\("ask"\) was called inside a native callback/) } });
 	});
 
 	test("the same program written with for...of pauses normally", async () => {

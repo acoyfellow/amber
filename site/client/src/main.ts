@@ -2,6 +2,7 @@ import { Head, Subscription } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Duration, Effect, Option, Schema, Stream } from "effect";
 import { isRunning as isRunningOutcome, isWaiting, ProgramId, type Snapshot } from "../../shared/protocol";
+import { AgentWorkbench } from "./agent/app";
 import { Answer, decodeAnswer, decodeSource, Fetch, Kill, ShowProgram, Start, StartFresh } from "./command";
 import { DungeonGame } from "./dungeon/app";
 import { Message } from "./message";
@@ -28,8 +29,9 @@ export const flags: Effect.Effect<Flags> = Effect.sync(() =>
 	}),
 );
 
-export const initialModel = ({ id }: Flags): Model => ({
+export const initialModel = ({ id, isNew }: Flags): Model => ({
 	id,
+	playTab: isNew ? "dungeon" : "repl",
 	preset: "approvals",
 	source: presetFor("approvals").source,
 	snapshot: Option.none(),
@@ -69,6 +71,7 @@ export const Playground = Html.component({
 		return $.props.isNew ? model : $.set(model).run(Fetch.make({ id: $.props.id }));
 	},
 	update: {
+		PickedPlayTab: ($, { tab }) => $.evolve({ playTab: tab }),
 		PickedPreset: ($, { preset }) => $.evolve({ preset, source: presetFor(preset).source, notice: Option.none() }),
 		EditedSource: ($, { value }) => $.evolve({ source: value }),
 		ClickedRun: ($) => {
@@ -106,5 +109,5 @@ export const Playground = Html.component({
 	},
 	subscriptions: ({ model }) => [isRunning(model) && Subscription.make("poll", Stream.tick(POLL).pipe(Stream.as(Message.Polled())))],
 	head: ({ model }) => [Head.title(pageTitle(model))],
-	view: (h, model) => pageView(h, model, DungeonGame(h, {})),
+	view: (h, model) => pageView(h, model, AgentWorkbench(h, {}), DungeonGame(h, {})),
 });

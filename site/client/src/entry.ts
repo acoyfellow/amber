@@ -1,6 +1,7 @@
 import { BrowserHost } from "@effect/ui/html";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
+import { AgentCommandsLive } from "./agent/app";
 import { BenchCommandsLive, BenchPage } from "./bench/app";
 import { ProgramCommandsLive } from "./command";
 import { DungeonCommandsLive } from "./dungeon/app";
@@ -22,8 +23,14 @@ if (container !== null) {
 
 		Layer.launch(Main).pipe(Effect.runFork);
 	} else {
-		const Main = BrowserHost.mount(Playground, flags, container).pipe(Layer.provide(Layer.mergeAll(ProgramCommandsLive, DungeonCommandsLive).pipe(Layer.provide(ProgramClientLive))));
+		const Main = BrowserHost.mount(Playground, flags, container).pipe(
+			Layer.provide(Layer.mergeAll(ProgramCommandsLive, AgentCommandsLive, DungeonCommandsLive).pipe(Layer.provide(ProgramClientLive))),
+		);
 
 		Layer.launch(Main).pipe(Effect.runFork);
 	}
+}
+
+if ("serviceWorker" in navigator && globalThis.location.protocol === "https:") {
+	navigator.serviceWorker.register("/sw.js").catch(() => undefined);
 }

@@ -72,8 +72,6 @@ Rerun it with `PI_BIN=$(which pi) npx tsx bench/run.ts 5`. Results are in `bench
 - **Runs commands on your machine.** It uses `bash` with your permissions, like pi does.
 - **`sh` is trusted to only look.** Nothing stops a script from changing something through `sh`. The gate only covers `change`.
 - **Approving a change runs it.** If the process dies while a change is running, amber will not run it again on its own, and the script fails.
-- **No `tool()` inside callbacks.** A `tool()` call inside `forEach`, `map` or `filter` fails with a hint to use a `for...of` loop.
-- **No `await`.** `tool()` returns its value directly.
 - **One model and one task.** The numbers above come from 5 runs of one release with one model.
 - **The approver was a script.** It always said yes. A real person may take longer to decide on each command.
 

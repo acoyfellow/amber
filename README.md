@@ -35,10 +35,12 @@ running program, compiled to WebAssembly.
 | A pure-JS resumable VM in Node or Bun | [Psychoscript](https://psychoscript.com) | No WASM, real `async`/`await`, and built-in `AbortSignal`. It gives you snapshot bytes; you bring storage, scheduling, and policies. |
 | Agent-written scripts on Cloudflare Durable Objects | **amber** | Atomic SQLite commits, alarm loop slicing, crash recovery, `read`/`write`/`external` with idempotency keys, write gates, `inspect()`, and `fork()`. |
 
-amber currently runs on [dquickts](https://github.com/stencil-hq/dquickts) (QuickJS in 1.5 MB WASM,
-synchronous `tool()`, no `await`). Psychoscript is a pure-JS VM with `async`/`await` and `AbortSignal`,
-and leaves storage, alarms, and write policies to you. They solve adjacent layers of the same problem:
-amber's harness could sit on a pure-JS VM too.
+amber currently runs on [dquickts](https://github.com/stencil-hq/dquickts) (QuickJS in 1.5 MB WASM)
+and supports normal agent-written JavaScript out of the box: `async`/`await`, `Promise.all`, array
+callbacks (`.map()`, `.forEach()`, `.filter()`, `.reduce()`, `.find()`, `.some()`, `.every()`,
+`.flatMap()`), top-level `return`, and bare `{ a, b: 1 }` objects. Psychoscript is a pure-JS VM with
+`AbortSignal`, and leaves storage, alarms, and write policies to you. They solve adjacent layers of
+the same problem: amber's harness could sit on a pure-JS VM too.
 
 ## Why not replay?
 

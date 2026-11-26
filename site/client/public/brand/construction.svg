@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" fill="none">
+  <rect width="840" height="440" fill="#141312"/>
+  <g stroke="#2a2724" stroke-width="1">
+    <line x1="4" y1="0" x2="4" y2="440"/><line x1="56" y1="0" x2="56" y2="440"/><line x1="108" y1="0" x2="108" y2="440"/><line x1="160" y1="0" x2="160" y2="440"/><line x1="212" y1="0" x2="212" y2="440"/><line x1="264" y1="0" x2="264" y2="440"/><line x1="316" y1="0" x2="316" y2="440"/><line x1="368" y1="0" x2="368" y2="440"/><line x1="420" y1="0" x2="420" y2="440"/><line x1="472" y1="0" x2="472" y2="440"/><line x1="524" y1="0" x2="524" y2="440"/><line x1="576" y1="0" x2="576" y2="440"/><line x1="628" y1="0" x2="628" y2="440"/><line x1="680" y1="0" x2="680" y2="440"/><line x1="732" y1="0" x2="732" y2="440"/><line x1="784" y1="0" x2="784" y2="440"/><line x1="836" y1="0" x2="836" y2="440"/>
+    <line x1="0" y1="12" x2="840" y2="12"/><line x1="0" y1="64" x2="840" y2="64"/><line x1="0" y1="116" x2="840" y2="116"/><line x1="0" y1="168" x2="840" y2="168"/><line x1="0" y1="220" x2="840" y2="220"/><line x1="0" y1="272" x2="840" y2="272"/><line x1="0" y1="324" x2="840" y2="324"/><line x1="0" y1="376" x2="840" y2="376"/><line x1="0" y1="428" x2="840" y2="428"/>
+  </g>
+  <g stroke="#5b9cff" stroke-opacity="0.38" stroke-dasharray="5 5" stroke-width="1.2">
+    <line x1="420" y1="24" x2="420" y2="416"/>
+    <line x1="170" y1="220" x2="670" y2="220"/>
+    <line x1="210.0" y1="98.8" x2="630.0" y2="341.2"/>
+    <line x1="210.0" y1="341.2" x2="630.0" y2="98.8"/>
+    <circle cx="420" cy="220" r="160"/>
+    <circle cx="420" cy="220" r="89.6"/>
+  </g>
+  <polygon points="420.0,60.0 558.6,140.0 558.6,300.0 420.0,380.0 281.4,300.0 281.4,140.0" stroke="#f59e0b" stroke-opacity="0.32" stroke-dasharray="3 4" stroke-width="1.2"/>
+  <path d="M 401.81 105.70 Q 420.00 95.20 438.19 105.70 L 509.89 147.10 Q 528.08 157.60 528.08 178.60 L 528.08 261.40 Q 528.08 282.40 509.89 292.90 L 438.19 334.30 Q 420.00 344.80 401.81 334.30 L 330.11 292.90 Q 311.92 282.40 311.92 261.40 L 311.92 178.60 Q 311.92 157.60 330.11 147.10 Z" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="1.5"/>
+  <path d="M 393.15 75.50 Q 420.00 60.00 446.85 75.50 L 531.72 124.50 Q 558.56 140.00 558.56 171.00 L 558.56 269.00 Q 558.56 300.00 531.72 315.50 L 446.85 364.50 Q 420.00 380.00 393.15 364.50 L 308.28 315.50 Q 281.44 300.00 281.44 269.00 L 281.44 171.00 Q 281.44 140.00 308.28 124.50 Z" stroke="#fbbf24" stroke-width="3"/>
+  <path d="M 281.4 140.0 L 420 220 L 558.6 140.0 M 420 220 L 420 380.0" stroke="#fbbf24" stroke-opacity="0.6" stroke-width="1.8"/>
+  <g transform="translate(164 -36)">
+    
+  <g transform="translate(256.0 258.0) rotate(-34) scale(0.78)">
+    <path d="M -6 -22 C -34 -56 -82 -60 -92 -36 C -99 -20 -64 0 -13 2 Z" fill="#FBBF24" fill-opacity="0.25" stroke="#FDE68A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 6 -22 C 34 -56 82 -60 92 -36 C 99 -20 64 0 13 2 Z" fill="#FBBF24" fill-opacity="0.25" stroke="#FDE68A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M -7 2 C -34 -2 -64 10 -66 26 C -68 38 -40 40 -10 22 Z" fill="#FBBF24" fill-opacity="0.20" stroke="#FDE68A" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M 7 2 C 34 -2 64 10 66 26 C 68 38 40 40 10 22 Z" fill="#FBBF24" fill-opacity="0.20" stroke="#FDE68A" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M -16 -32 Q -46 -37 -66 -27 M 16 -32 Q 46 -37 66 -27" fill="none" stroke="#FDE68A" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+    <path d="M -4 -52 Q -14 -76 -26 -84 M 4 -52 Q 14 -76 26 -84" fill="none" stroke="#F5F3EF" stroke-width="4" stroke-linecap="round"/>
+    <path d="M -10 -14 L -32 -4 L -46 14 M 10 -14 L 32 -4 L 46 14" fill="none" stroke="#F5F3EF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -8 18 L -28 42 L -34 66 M 8 18 L 28 42 L 34 66" fill="none" stroke="#F5F3EF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="0" cy="-46" r="10.5" fill="#F5F3EF"/>
+    <ellipse cx="0" cy="-14" rx="13" ry="22" fill="#F5F3EF"/>
+    <path d="M -9 8 C -11 38 -6 70 0 92 C 6 70 11 38 9 8 Z" fill="#F5F3EF"/>
+  </g>
+  </g>
+  <circle cx="420.0" cy="60.0" r="4" fill="#5b9cff"/><circle cx="558.6" cy="140.0" r="4" fill="#5b9cff"/><circle cx="558.6" cy="300.0" r="4" fill="#5b9cff"/><circle cx="420.0" cy="380.0" r="4" fill="#5b9cff"/><circle cx="281.4" cy="300.0" r="4" fill="#5b9cff"/><circle cx="281.4" cy="140.0" r="4" fill="#5b9cff"/>
+  <circle cx="420" cy="220" r="4.5" fill="#fbbf24"/>
+  <g font-family="'Google Sans Mono',ui-monospace,monospace" font-size="11.5" fill="#a09990">
+    <text x="610" y="74">isometric angle = 30°</text>
+    <text x="610" y="96">outer radius R = 198</text>
+    <text x="610" y="118">ice bevel fillet r = 38</text>
+    <text x="610" y="140">refracted core = 0.78 R</text>
+    <text x="610" y="162">fossil tilt = −32°</text>
+    <text x="610" y="184">mono stroke = 26 / 15</text>
+    <text x="58" y="396" fill="#5b9cff">6 outer vertices on R · center Y-junction marks the 3 ice facets</text>
+  </g>
+</svg>

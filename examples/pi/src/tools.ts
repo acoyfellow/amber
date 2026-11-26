@@ -25,12 +25,12 @@ export const shell = async (command: string, cwd: string): Promise<ShellResult> 
 	}
 };
 
-export const TOOL_GUIDE = `Tools inside the script (call them directly, never inside forEach/map/filter):
+export const TOOL_GUIDE = `Tools inside the script (async/await, Promise.all, map/forEach/filter, top-level return, and bare trailing objects all work):
 - tool("sh", { command, cwd? }): run a read-only shell command now. Returns { code, stdout, stderr }. Use it to look, never to change things.
 - tool("change", { command, cwd?, why }): run a shell command that changes something (commit, push, deploy, delete, write). The script pauses for approval first. If approved it runs and returns { code, stdout, stderr }. If refused it throws an Error named Denied.
 - tool("ask", { question, options? }): pause and ask the user. Returns their answer as text.
 - tool("read_file", { path }): returns the file's text.
-The last line's value is the script's result.`;
+Return a value or end with an expression for the script's result.`;
 
 export const scriptTools = (cwd: string): Tools => ({
 	sh: read(ShellArgs, ({ command, cwd: at }) => shell(command, resolve(cwd, at ?? "."))),

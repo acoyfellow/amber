@@ -52,7 +52,7 @@ export default function amberPi(pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "amber_run",
 		label: "amber run",
-		description: `Run a JavaScript script that can pause and resume. Use it for multi-step work that includes a change needing the user's approval (commit, push, deploy, delete), or a question for the user mid-way. The script pauses at that line, the user decides, and it continues from the same line with every earlier step kept; a pause survives the session ending. Plain JavaScript, synchronous-looking: tool() returns values directly, no await.\n\n${TOOL_GUIDE}\n\nResult states: finished, failed (with line), needs_approval, needs_answer. When paused, tell the user what it is waiting for; do not try to approve it yourself.`,
+		description: `Run a JavaScript script that can pause and resume. Use it for multi-step work that includes a change needing the user's approval (commit, push, deploy, delete), or a question for the user mid-way. The script pauses at that line, the user decides, and it continues from the same line with every earlier step kept; a pause survives the session ending. Both sync tool() and async/await work.\n\n${TOOL_GUIDE}\n\nResult states: finished, failed (with line), needs_approval, needs_answer. When paused, tell the user what it is waiting for; do not try to approve it yourself.`,
 		parameters: Type.Object({ source: Type.String({ description: "The script" }), id: Type.Optional(Type.String({ description: "Optional name, letters, digits and dashes" })) }),
 		async execute(_id, params, _signal, _update, ctx) {
 			const config = configFor(ctx.cwd);

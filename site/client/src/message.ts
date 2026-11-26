@@ -1,9 +1,11 @@
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 import { Snapshot } from "../../shared/protocol";
+import { PlayTab } from "./model";
 import { PresetKey } from "./presets";
 
 export const Message = UiSchema.TaggedEnum({
+	PickedPlayTab: { tab: PlayTab },
 	PickedPreset: { preset: PresetKey },
 	EditedSource: { value: Schema.String },
 	ClickedRun: {},

@@ -12,8 +12,13 @@ export const Busy = UiSchema.TaggedEnum({
 
 export type Busy = typeof Busy.Type;
 
+export const PlayTab = Schema.Literals(["dungeon", "repl"]);
+
+export type PlayTab = typeof PlayTab.Type;
+
 export const Model = Schema.Struct({
 	id: ProgramId,
+	playTab: PlayTab,
 	preset: PresetKey,
 	source: Schema.String,
 	snapshot: Schema.Option(Snapshot),

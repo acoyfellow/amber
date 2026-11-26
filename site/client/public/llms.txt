@@ -12,7 +12,7 @@
 ## API
 
 - DurableScript({ programId, storage, wasm, tools }): run(source), answer(token, value), alarm(), recover(), fork(), status()
-- A bare object on the last line is the result: amber wraps a trailing { a, b: 1 } in parentheses, so it is not read as a block. Real blocks (if, for, function bodies, labels) are left alone.
+- Normal agent-written JavaScript works out of the box: async/await, Promise.all, array callbacks (map, forEach, filter, flatMap, find, findIndex, some, every, reduce, reduceRight), top-level return, and a bare { a, b: 1 } on the last line all pause and resume cleanly.
 - Program states: running, sliced, waiting, finished, failed. TRANSITIONS lists the allowed moves and canTransition(from, to) checks one; finished and failed are final, and waiting only moves to running. An illegal move throws IllegalTransition. run() starts over from any state.
 - read(schema, fn): runs inline, no snapshot; may repeat after a crash
 - write(schema, fn): snapshot first, gets an idempotency key; delivered at least once, deduplicate on the key
@@ -27,4 +27,4 @@
 ## Limits
 
 - Scripts have no npm packages, no fetch, no timers; everything outside goes through tools
-- Experimental, version 0.2; synchronous tool() only (no await, no tool() inside callbacks like map/forEach)
+- Experimental, version 0.2; tools run one step at a time (no timers or background event loop)
