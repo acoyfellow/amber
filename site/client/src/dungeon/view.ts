@@ -48,18 +48,18 @@ const sceneState = (model: DungeonModel) =>
 
 const statusLine = (model: DungeonModel): string =>
 	Option.match(model.snapshot, {
-		onNone: () => "Ready · Cloudflare Durable Object",
+		onNone: () => "Ready · live Cloudflare server",
 		onSome: (snapshot) => {
 			const bytes = snapshot.deltaBytes > 0 ? `${kilobytes(snapshot.deltaBytes)} saved` : "done";
 			const kills = snapshot.kills.length > 0 ? ` · ${snapshot.kills.length} ${snapshot.kills.length === 1 ? "kill" : "kills"}` : "";
 
-			return `DO #${snapshot.objects} · ${bytes}${kills}`;
+			return `Server #${snapshot.objects} · ${bytes}${kills}`;
 		},
 	});
 
 const titleOverlay = (h: D, busy: DungeonBusy) =>
 	h.div.class("border-t-2 border-[#2e2620] bg-[#14110f] px-4 py-4 font-mono").children(
-		h.p.class("text-[13px] leading-relaxed text-[#e7e5e4]").children("A 5-floor dungeon written as one while loop. Every move freezes the heap into a few KB of SQLite."),
+		h.p.class("text-[13px] leading-relaxed text-[#e7e5e4]").children("This 5-floor dungeon is one plain while loop. Every choice freezes the game and saves it. Hit Kill server mid-fight—your next move resumes on a brand-new server."),
 		h.div.class("mt-3 flex flex-wrap items-center gap-3").children(
 			h.button
 				.attr("type", "button")
@@ -87,7 +87,7 @@ const activeDialog = (h: D, model: DungeonModel, snapshot: Snapshot) => {
 								h.div.class("border-t-2 border-[#2e2620] bg-[#14110f] px-3.5 py-3 font-mono sm:px-4").children(
 									model.justKilled &&
 										h.p.class("mb-2 rounded border border-[#92400e] bg-[#451a03]/80 px-2.5 py-1 text-[11.5px] text-[#fcd34d]").children(
-											`✕ DO aborted! Restored from ${kilobytes(snapshot.deltaBytes)} snapshot. Pick your move to resume on a fresh object.`,
+											`✕ Server killed! Memory is gone, save file (${kilobytes(snapshot.deltaBytes)}) is safe. Pick your next move to resume on a new server.`,
 										),
 									recentLogs.length > 0 &&
 										h.div.class("mb-2 space-y-0.5 text-[12px] text-[#a8a29e]").children(recentLogs.map((line) => h.p.children(`› ${line}`))),
@@ -162,7 +162,7 @@ export const dungeonView = (h: D, model: DungeonModel) => {
 					.class("block w-full select-none [image-rendering:pixelated]"),
 				DungeonBusy.is("Killing")(model.busy) &&
 					h.div.class("absolute inset-0 flex items-center justify-center bg-[#450a0a]/80 font-mono text-[13px] font-semibold tracking-wider text-[#fecaca]").children(
-						"✕ ABORTING DURABLE OBJECT…",
+						"✕ KILLING SERVER…",
 					),
 			),
 			Option.match(model.snapshot, {
@@ -181,10 +181,11 @@ export const dungeonView = (h: D, model: DungeonModel) => {
 				h.div.class("flex items-center gap-2").children(
 					h.button
 						.attr("type", "button")
+						.attr("title", "Calls ctx.abort() on the Durable Object")
 						.disabled(!canKill)
 						.class("inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded border border-[#7f1d1d] bg-[#2c0b0e] px-2.5 py-1 text-[11.5px] font-medium text-[#fca5a5] transition-colors hover:bg-[#450a0a] disabled:cursor-not-allowed disabled:opacity-35")
 						.on("click", DungeonMessage.ClickedKill())
-						.children("✕ Kill DO"),
+						.children("✕ Kill server"),
 					h.button
 						.attr("type", "button")
 						.class("inline-flex min-h-[34px] cursor-pointer items-center rounded border border-[#3f352e] bg-[#221d1a] px-2.5 py-1 text-[11.5px] text-[#d6d3d1] transition-colors hover:border-[#78716c]")

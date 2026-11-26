@@ -15,7 +15,7 @@ const toneOf = (outcome: Option.Option<Outcome>): Tone =>
 			Match.value(current).pipe(
 				Match.tagsExhaustive({
 					Waiting: () => ({ label: "Frozen, waiting for you", text: "text-amber", dot: "bg-amber" }),
-					Running: () => ({ label: "Running in slices", text: "text-ink", dot: "bg-ink animate-pulse" }),
+					Running: () => ({ label: "Running in chunks", text: "text-ink", dot: "bg-ink animate-pulse" }),
 					Finished: () => ({ label: "Finished", text: "text-ok", dot: "bg-ok" }),
 					Failed: () => ({ label: "Failed", text: "text-bad", dot: "bg-bad" }),
 				}),
@@ -127,7 +127,7 @@ const answerCard = (h: H, model: Model, call: ToolCall) => {
 
 const runningCard = (h: H) =>
 	h.div.class("rounded-lg border border-line bg-panel p-4 text-[13.5px] text-dim").children(
-		"The loop ran out of its tick budget, so it was frozen mid-iteration. An alarm restores it every 120 ms for the next slice. Kill it whenever you like.",
+		"The loop paused itself so it wouldn't time out. An alarm wakes it up every 120 ms for the next chunk. Kill the server whenever you like.",
 	);
 
 const brag = (h: H, snapshot: Option.Option<Snapshot>) =>
@@ -239,7 +239,7 @@ const inspector = (h: H, model: Model) => {
 			),
 			h.div.class("grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto").children(
 				button(h, "New program", Message.ClickedNew(), `${SECONDARY} min-h-[38px] text-[13px]`, Option.isNone(model.snapshot)),
-				button(h, "Kill the Durable Object", Message.ClickedKill(), `${DANGER} min-h-[38px] text-[13px]`, !isLive(model) || !isIdle(model.busy)),
+				button(h, "Kill server", Message.ClickedKill(), `${DANGER} min-h-[38px] text-[13px]`, !isLive(model) || !isIdle(model.busy)),
 			),
 		),
 		Option.match(model.snapshot, {

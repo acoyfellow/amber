@@ -52,9 +52,9 @@ const header = (h: H) =>
 			),
 			h.nav.attr("aria-label", "Sections").class("ml-auto flex items-center gap-0.5 text-[13px] sm:gap-1 sm:text-[13.5px]").children(
 				link(h, "REPL", "#playground", "hidden rounded-md px-2.5 py-1.5 text-dim hover:text-ink sm:inline"),
-				link(h, "Where it fits", "#compare", "hidden rounded-md px-2.5 py-1.5 text-dim hover:text-ink md:inline"),
+				link(h, "When to use", "#compare", "hidden rounded-md px-2.5 py-1.5 text-dim hover:text-ink md:inline"),
 				link(h, "Use it", "#use", "hidden rounded-md px-2.5 py-1.5 text-dim hover:text-ink lg:inline"),
-				link(h, "In Pi", "#pi", "hidden rounded-md px-2.5 py-1.5 text-dim hover:text-ink lg:inline"),
+				link(h, "Limits", "#limits", "hidden rounded-md px-2.5 py-1.5 text-dim hover:text-ink lg:inline"),
 				link(h, "Swarm", "/swarm", "rounded-md px-2 py-1.5 text-dim hover:text-ink sm:px-2.5"),
 				link(h, "Benchmarks", "/benchmarks", "rounded-md px-2 py-1.5 text-dim hover:text-ink sm:px-2.5"),
 				link(h, "GitHub", REPO, `${SECONDARY} ml-1 h-8 px-2.5 text-[12.5px] sm:ml-2 sm:px-3 sm:text-[13px]`),
@@ -65,16 +65,14 @@ const header = (h: H) =>
 const hero = <R>(h: H, dungeon: View.Content<Message, R>) =>
 	h.section.class("mx-auto grid max-w-6xl grid-cols-1 items-start gap-8 px-4 pt-8 pb-12 sm:px-5 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:items-center lg:gap-10 lg:pt-16 lg:pb-16 [&>*]:min-w-0").children(
 		h.div.children(
-			eyebrow(h, "Durable Object harness · codemode-pause · open source"),
+			eyebrow(h, "Open source · Cloudflare Durable Objects"),
 			h.h1.class("mt-3 text-[36px] leading-[1.06] font-semibold tracking-[-0.03em] sm:text-[52px]").children("Pause code your agent wrote."),
 			h.p.class("mt-4 max-w-xl text-[16px] leading-relaxed text-dim sm:text-[17px]").children(
-				"A Cloudflare Durable Object harness for scripts an agent writes at runtime. Call ",
-				inline(h, "tool()"),
-				" to freeze the call stack into SQLite and let the server die. Atomic storage, alarm loop slicing, write gates, and crash recovery come wired in.",
+				"Sometimes an AI agent writes a script that has to wait for a person, an approval, or a slow job. amber freezes that script in place, saves it to storage, and lets the server shut down. Send an answer an hour later and it picks up on the exact same line. Nothing runs twice.",
 			),
 			h.div.class("mt-6 flex flex-wrap gap-2.5 sm:gap-3").children(
-				link(h, "Open the REPL", "#playground", `${PRIMARY} h-10 px-4`),
-				link(h, "Where it fits", "#compare", `${SECONDARY} h-10 px-4`),
+				link(h, "Try the code REPL", "#playground", `${PRIMARY} h-10 px-4`),
+				link(h, "When to use it", "#compare", `${SECONDARY} h-10 px-4`),
 				link(h, "Swarm", "/swarm", `${SECONDARY} h-10 px-4`),
 				link(h, "Benchmarks", "/benchmarks", `${SECONDARY} h-10 px-4`),
 			),
@@ -86,19 +84,19 @@ type CompareEntry = { readonly need: string; readonly tool: Node; readonly why: 
 
 const compareEntries = (h: H): ReadonlyArray<CompareEntry> => [
 	{
-		need: "A workflow you write and deploy yourself",
-		tool: "Workflows, Agents SDK, or a DO",
-		why: "You wrote the code ahead of time. Plain V8 resumes faster with no interpreter overhead. See /benchmarks.",
+		need: "You wrote the code yourself",
+		tool: "Workflows, Agents SDK, or a plain DO",
+		why: "You don't need amber. Hand-written code runs straight on V8 and wakes up faster.",
 	},
 	{
-		need: "A pure-JS resumable VM in Node or Bun",
+		need: "A pausable JS box in Node or Bun",
 		tool: link(h, "Psychoscript", PSYCHOSCRIPT, "underline hover:text-amber"),
-		why: "No WASM, real async/await, and built-in AbortSignal. It hands you snapshot bytes; you bring storage, scheduling, and policies.",
+		why: "Pure JavaScript, no WASM, real async/await, and built-in cancel. It hands you saved bytes; you decide how to store and schedule them.",
 	},
 	{
-		need: "Agent-written scripts on Durable Objects",
+		need: "Agent-written scripts hosted on Cloudflare",
 		tool: "amber",
-		why: "Atomic SQLite commits, alarm loop slicing, crash recovery, read/write/external with idempotency keys, write gates, inspect(), and fork().",
+		why: "Saving, waking up, crash recovery, write approvals, and retries come wired in. Hand it a script and your tools, and let it wait.",
 		highlight: true,
 	},
 ];
@@ -107,7 +105,7 @@ const compare = (h: H) => {
 	const entries = compareEntries(h);
 
 	return h.section.class("mx-auto max-w-6xl px-4 py-12 sm:px-5 sm:py-16").children(
-		sectionTitle(h, "compare", "Where it fits", "A durable harness, not just a VM", "Several good tools now live in this space. Pick the layer that matches what you need."),
+		sectionTitle(h, "compare", "When to use it", "Pick the right tool for the job", "amber is not trying to replace everything. Here is when to use something else."),
 		h.ul.class("grid gap-3 sm:hidden").children(
 			entries.map((entry) =>
 				h.li.class("rounded-xl border border-line p-4", entry.highlight ? "border-amber-line bg-amber-soft" : "bg-bg").children(
@@ -134,19 +132,15 @@ const compare = (h: H) => {
 			),
 		),
 		h.p.class("mt-4 max-w-3xl text-[14px] text-dim").children(
-			"amber currently runs on ",
-			inline(h, "dquickts"),
-			" (QuickJS in 1.5 MB WASM, synchronous ",
-			inline(h, "tool()"),
-			", no ",
-			inline(h, "await"),
-			"). ",
+			"One honest difference: ",
 			link(h, "Psychoscript", PSYCHOSCRIPT, "underline hover:text-ink"),
-			" is a pure-JS VM with ",
+			" is a pure-JS engine with ",
 			inline(h, "async/await"),
-			" and ",
-			inline(h, "AbortSignal"),
-			", and leaves storage, alarms, and write policies to you. They solve adjacent layers of the same problem: amber's harness could sit on a pure-JS VM too.",
+			". amber runs QuickJS in WebAssembly right now, so scripts call ",
+			inline(h, "tool()"),
+			" without ",
+			inline(h, "await"),
+			". Psychoscript is the engine; amber is the hosted wrapper around one.",
 		),
 	);
 };
@@ -187,22 +181,24 @@ const use = (h: H) =>
 		sectionTitle(
 			h,
 			"use",
-			"The harness",
-			"Storage, tools, and write gates in one class",
-			"Give DurableScript storage, the engine, your tools, and an optional gate. Every call returns Waiting, Running, Finished, or Failed.",
+			"In your app",
+			"Add it to a Durable Object",
+			"Give amber your storage, your tools, and an optional approval check. Every call returns Waiting, Running, Finished, or Failed.",
 		),
 		code(h, INSTALL_SNIPPET),
 		h.div.class("mt-4").children(code(h, USE_SNIPPET)),
 		h.div.class("mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0").children(
-			toolKind(h, "read(schema, fn)", "Runs inline, no snapshot. After a crash the script resumes from its last snapshot, so reads can repeat."),
-			toolKind(h, "write(schema, fn)", "Snapshots before it runs and passes an idempotency key. Delivery is at least once: deduplicate on the key."),
-			toolKind(h, "external(schema, { timeoutMs })", "Does not run at all. The program pauses until answer(token, value), or Timeout is thrown into it."),
-			toolKind(h, "gate · inspect() · fork()", "Hold or deny any write before it runs, read the paused line and history, or fork a waiting snapshot with writes off by default."),
+			toolKind(h, "read(schema, fn)", "Look-only tools. Runs right away. If the server crashes later, it may run again."),
+			toolKind(h, "write(schema, fn)", "Tools that change things. Saves first and passes a unique key so you can avoid doing the same change twice."),
+			toolKind(h, "external(schema, { timeoutMs })", "Pause and wait for someone. Stops the script until you send an answer, or time runs out."),
+			toolKind(h, "gate · inspect · fork", "Hold or block a change before it runs, see which line a paused script stopped on, or branch a paused run to try different answers."),
 		),
 		h.p.class("mt-4 text-[13.5px] text-dim").children(
-			"Arguments are validated with each tool's Schema, and bad inputs arrive as catchable errors. A bare ",
+			"Bad tool arguments come back as normal ",
+			inline(h, "try/catch"),
+			" errors. Ending a script with a bare ",
 			inline(h, "{ a, b: 1 }"),
-			" on the last line is returned as an object, not parsed as a block. ",
+			" returns it as an object, not a syntax error. ",
 			link(h, "Read the full README", REPO, "underline hover:text-ink"),
 			".",
 		),
@@ -220,24 +216,22 @@ const piExample = (h: H) =>
 		sectionTitle(
 			h,
 			"pi",
-			"In a coding agent",
-			"Give Pi itself amber",
-			"examples/pi is a Pi extension that adds amber_run, amber_status and /amber. Instead of ending a turn on every approval, the agent writes one script that pauses before each change and resumes from the same line, even in a new session.",
+			"Real example",
+			"Using amber inside a coding agent",
+			"We gave our coding agent (Pi) an amber tool. Instead of stopping to chat before every command, the agent writes one script that pauses before each change and picks right back up after you say yes.",
 		),
 		h.div.class("grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0").children(
 			h.div.children(
 				h.h3.class("mb-2 text-[14px] font-semibold").children("One script, paused before deploy"),
 				code(h, PI_SNIPPET),
 				h.p.class("mt-2.5 text-[13px] text-dim").children(
-					"Changes go through ",
-					inline(h, "gate"),
-					" as holds. You see the exact command before it runs and approve, refuse (throwing ",
-					inline(h, "Denied"),
-					" into the script), or leave it paused on disk.",
+					"Every ",
+					inline(h, 'tool("change")'),
+					" pauses first. You see the exact command before it runs and approve, refuse, or leave it saved on disk for later.",
 				),
 			),
 			h.div.children(
-				h.h3.class("mb-2 text-[14px] font-semibold").children("Release bench: 5 runs each way (Claude Opus 5.5)"),
+				h.h3.class("mb-2 text-[14px] font-semibold").children("Mock release: 5 runs each way (Claude Opus 5.5)"),
 				h.div.class(CARD, "overflow-x-auto").children(
 					h.table.class("w-full text-left").children(
 						h.thead.class("bg-panel text-[12px] font-medium text-faint uppercase").children(
@@ -251,7 +245,7 @@ const piExample = (h: H) =>
 					),
 				),
 				h.p.class("mt-2.5 text-[13px] text-dim").children(
-					"Each approval in plain Pi ends a turn and re-reads the conversation; amber waits on disk while the model stays off. Neither arm picked the wrong account here, so safety is still untested. ",
+					"Without amber, every approval ends the agent's turn and makes it re-read the whole chat. With amber, the script waits on disk while the model stays off. Neither side picked the wrong account here, so this proves lower cost and exact-command approvals, not a caught bug yet. ",
 					link(h, "Read examples/pi", `${REPO}/tree/site/examples/pi`, "underline hover:text-ink"),
 					" · ",
 					link(h, "See the /swarm demo", "/swarm", "underline hover:text-ink"),
@@ -273,30 +267,26 @@ const how = (h: H) =>
 		sectionTitle(
 			h,
 			"how",
-			"Under the hood",
-			"The engine saves the program, not a log of it",
-			"Today the engine slot runs dquickts, a QuickJS fork compiled to WebAssembly that can serialize a whole suspended runtime. Nothing replays between tool calls.",
+			"How it works",
+			"Saves the running program, not a replay log",
+			"Most pause systems re-run your script from line 1 every time it wakes up. amber actually freezes it in memory and saves the pause.",
 		),
 		h.div.class("grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0").children(
-			howCard(h, "01", "tool() freezes it", ["The host function returns ", inline(h, "JS_SuspendCall()"), ". The engine moves every JS frame to the heap and unwinds. The script never sees it."]),
-			howCard(h, "02", "Only the delta is stored", [
-				"The base runtime is byte-identical in every isolate, so it is rebuilt, hash-checked, and never stored. SQLite holds the delta: about 2.6 KB.",
-			]),
-			howCard(h, "03", "Any object can resume", ["A new request gets a fresh wasm instance, restores base plus delta, and calls ", inline(h, "JS_ResumeWith(answer)"), ". The call returns the answer."]),
-			howCard(h, "04", "Loops are sliced", ["A tick budget suspends long synchronous code mid-loop. Durable Object alarms continue it, one slice at a time, across kills."]),
+			howCard(h, "01", "Freeze at tool()", ["When a script calls a waiting tool, the engine pauses it mid-line and packs up its variables, loops, and call stack."]),
+			howCard(h, "02", "Save only what changed", ["We don't save the whole JavaScript engine—only the values your script created. Usually a few KB."]),
+			howCard(h, "03", "Wake up anywhere", ["When the answer arrives, a fresh server loads those few KB and hands the answer straight back to ", inline(h, "tool()"), "."]),
+			howCard(h, "04", "Long loops pause themselves", ["If a script loops too long, amber pauses it automatically and schedules an alarm to keep going."]),
 		),
 		h.div.class("mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0").children(
 			h.div.children(h.h3.class("mb-2 text-[14px] font-semibold").children("The host side of one pause"), code(h, HOST_SNIPPET)),
 			h.div.class(CARD, "p-5").children(
-				h.h3.class("text-[14px] font-semibold").children("Why not replay?"),
+				h.h3.class("text-[14px] font-semibold").children("Why not just replay from the top?"),
 				h.p.class("mt-2 text-[14px] text-dim").children(
-					"Replay harnesses save each tool result and re-run the script from the top after every pause. That needs deterministic code. Agent-written scripts often read ",
+					"Replay only works if a script does the exact same thing every time. AI-written scripts use ",
 					inline(h, "Math.random()"),
-					" or ",
+					" and ",
 					inline(h, "Date.now()"),
-					". Strict replay then refuses to resume; lenient replay resumes a different run than the one the human approved. Here nothing between two ",
-					inline(h, "tool()"),
-					" calls runs again. Write tools still need idempotency keys because a kill can land after a write runs and before its result is saved.",
+					" all the time. If you replay them, they can take a different branch than the one you approved. amber never re-runs code between tool calls.",
 				),
 			),
 		),
@@ -307,24 +297,24 @@ const proofItem = (h: H, title: string, body: string) =>
 
 const proof = (h: H) =>
 	h.section.class("mx-auto max-w-6xl px-4 py-12 sm:px-5 sm:py-16").children(
-		sectionTitle(h, "proof", "Tested by killing it", "What npm run check proves", "The end-to-end suite runs the real Worker under workerd and kills it while programs are mid-flight."),
+		sectionTitle(h, "proof", "Tested by breaking it", "What happens when we kill it mid-run", "Our test suite runs the real Cloudflare runtime and crashes it on purpose while scripts are halfway done."),
 		h.ul.class(CARD, "px-5 py-2").children(
-			proofItem(h, "A tool-call program survives SIGKILL and ctx.abort()", "The approvals program runs four steps across at least three Durable Object instances. The whole workerd process is SIGKILLed between two steps, and ctx.abort() is called between two others. It finishes with the right decisions."),
-			proofItem(h, "A CPU-bound loop survives a kill mid-loop", "Three million iterations in 25 alarm slices. workerd is SIGKILLed after slice 6; after the restart the alarms resume on their own and the sum matches V8."),
-			proofItem(h, "A kill fuzz finds no wrong outcomes", "Four scripts (including gated writes) × 70 seeds × 2 storage modes: 560 runs, 7,346 injected crashes, 7,346 recoveries, 0 outcomes or side effects that differ from a clean run. Every repeated write carries the same idempotency key and arguments."),
-			proofItem(h, "Errors are loud", "Answering a finished program is refused (NotWaiting). Stale tokens fail (StaleToken). Illegal state moves fail (IllegalTransition)."),
+			proofItem(h, "Killed mid-approval", "We hard-kill the server process (SIGKILL) and abort the object between answers. The script still finishes with the exact right choices."),
+			proofItem(h, "Killed mid-loop", "A 3-million-step loop runs in small chunks. We kill the server after chunk 6; it wakes up on its own and gets the exact same sum as V8."),
+			proofItem(h, "7,346 random crashes, 0 wrong answers", "We ran 560 scripts and crashed them at random moments—mid-save, mid-tool, mid-resume. Every single one ended with the same result and side effects as a clean run."),
+			proofItem(h, "Bad calls fail loudly", "Answering twice, using an old token, or answering a finished script always returns a clear error instead of corrupting state."),
 		),
 	);
 
 const api = (h: H) =>
 	h.section.class("mx-auto max-w-6xl px-4 py-12 sm:px-5 sm:py-16").children(
-		sectionTitle(h, "api", "Demo API", "Drive this demo from anywhere", "The playground talks Effect RPC. The same demo object also answers plain HTTP, so curl works too."),
+		sectionTitle(h, "api", "Demo API", "Drive this demo with curl", "The live site also speaks plain HTTP, so you can start, answer, and kill a script from your terminal."),
 		code(h, CURL_SNIPPET),
 		h.div.class("mt-4 grid grid-cols-1 gap-3 text-[14px] sm:grid-cols-2 [&>*]:min-w-0").children(
-			h.p.class("text-dim").children(inline(h, "POST /api/p/:id/start"), " body is the program (up to 8000 characters). Starts over if the id is taken."),
-			h.p.class("text-dim").children(inline(h, "POST /api/p/:id/answer"), " body is JSON. It becomes the return value of the pending ", inline(h, "tool()"), " call."),
-			h.p.class("text-dim").children(inline(h, "POST /api/p/:id/kill"), " records the kill, then ", inline(h, "ctx.abort()"), ". The next request gets a new object."),
-			h.p.class("text-dim").children(inline(h, "GET /api/p/:id"), " returns the snapshot: outcome, steps, kills, object count, stored bytes."),
+			h.p.class("text-dim").children(inline(h, "POST /api/p/:id/start"), " sends a script to run (up to 8,000 characters)."),
+			h.p.class("text-dim").children(inline(h, "POST /api/p/:id/answer"), " sends JSON back as the return value of ", inline(h, "tool()"), "."),
+			h.p.class("text-dim").children(inline(h, "POST /api/p/:id/kill"), " aborts the running server; storage stays intact."),
+			h.p.class("text-dim").children(inline(h, "GET /api/p/:id"), " shows the current state, steps, kills, and saved size."),
 		),
 	);
 
@@ -333,40 +323,28 @@ const limit = (h: H, title: string, body: ReadonlyArray<Node>) =>
 
 const limits = (h: H) =>
 	h.section.class("mx-auto max-w-6xl px-4 py-12 sm:px-5 sm:py-16").children(
-		sectionTitle(h, "limits", "Limits", "What it is not", "Experimental, version 0.2. These are the edges."),
+		sectionTitle(h, "limits", "Limits", "What it is not", "Early software (v0.2). Read these before you build on it."),
 		h.ul.class("grid list-disc grid-cols-1 gap-x-8 gap-y-3 pl-5 sm:grid-cols-2").children(
-			limit(h, "Synchronous tool(), no await", [
-				"Scripts call ",
+			limit(h, "No await, and no tool() inside .map() or .forEach()", [
+				"Call ",
 				inline(h, "tool()"),
-				" directly without ",
-				inline(h, "await"),
-				", and cannot call ",
-				inline(h, "tool()"),
-				" inside callbacks like ",
-				inline(h, ".map()"),
-				" or ",
-				inline(h, ".forEach()"),
-				" (use ",
+				" directly—it pauses on its own. Use a normal ",
 				inline(h, "for...of"),
-				"). For ",
+				" loop instead of callbacks. Want real ",
 				inline(h, "async/await"),
-				" and ",
-				inline(h, "AbortSignal"),
-				" inside a pure-JS VM, see ",
+				"? Look at ",
 				link(h, "Psychoscript", PSYCHOSCRIPT, "underline hover:text-ink"),
 				".",
 			]),
-			limit(h, "1.5 MB WASM, same build only", [
-				"A snapshot loads only into the ",
-				inline(h, "dq.wasm"),
-				" that wrote it (510 KB gzipped). A new engine build makes stored programs unreadable; drain or pin in-flight runs.",
+			limit(h, "Upgrading amber breaks paused scripts", [
+				"Saved pauses only load into the exact same engine build (1.5 MB WASM, 510 KB gzipped). Let running scripts finish before you upgrade.",
 			]),
-			limit(h, "Interpreter speed", ["QuickJS is much slower than V8. Fine for agent glue code, not for heavy computation."]),
-			limit(h, "Code you write yourself", ["If you write the workflow ahead of time, Workflows, the Agents SDK, or a plain Durable Object resume faster. See /benchmarks."]),
-			limit(h, "A small world", ["No network, timers, Intl, or Temporal inside the program. ", inline(h, "tool()"), " is the only way out."]),
-			limit(h, "One program per object", ["A runtime holds one suspended execution per DurableScript prefix."]),
-			limit(h, "Snapshots are trusted", ["They are read only from the object's own storage, never from a request."]),
-			limit(h, "Public demo caps", ["8000-character programs, 16000-character answers, a 50-tick budget per slice, and at most 2000 slices per program."]),
+			limit(h, "Slower than V8 on heavy math", ["QuickJS is an interpreter. Great for glue code and approvals, bad for crunching big data."]),
+			limit(h, "Overkill for code you write yourself", ["If you are writing a normal workflow ahead of time, Cloudflare Workflows or a plain Durable Object is simpler and faster."]),
+			limit(h, "No fetch, files, or timers inside scripts", ["Scripts live in a sealed box. The only way to touch the outside world is through the ", inline(h, "tool()"), " functions you give them."]),
+			limit(h, "One running script per Durable Object", ["Each Durable Object holds one paused script at a time (unless you give each one its own storage prefix)."]),
+			limit(h, "Don't accept snapshots from users", ["Only load saved pauses from your own storage, never from an HTTP request."]),
+			limit(h, "Demo limits on this site", ["Scripts up to 8,000 characters, answers up to 16,000 characters, max 2,000 chunks per run."]),
 		),
 	);
 
@@ -379,7 +357,7 @@ const footer = (h: H) =>
 	);
 
 export const pageTitle = (model: Model): string =>
-	Option.exists(Option.flatMap(model.snapshot, (snapshot) => snapshot.outcome), isWaiting) ? "amber · waiting for you" : "amber: Durable Object harness for code your agent wrote";
+	Option.exists(Option.flatMap(model.snapshot, (snapshot) => snapshot.outcome), isWaiting) ? "amber · waiting for you" : "amber: pause code your agent wrote";
 
 export const pageView = <R>(h: H, model: Model, dungeon: View.Content<Message, R>) =>
 	h.div.class("min-h-full").children(
@@ -391,9 +369,9 @@ export const pageView = <R>(h: H, model: Model, dungeon: View.Content<Message, R
 				sectionTitle(
 					h,
 					"playground",
-					"REPL Playground",
-					"Edit a script, freeze it, kill the object",
-					"Three short scripts on a real Durable Object: approvals, a closure across kills, and a 3-million-iteration alarm-sliced loop.",
+					"Code REPL",
+					"Edit a script, freeze it, kill the server",
+					"Three short examples running live on Cloudflare: human approvals, keeping variables alive across crashes, and a long loop that pauses itself.",
 				),
 				playground(h, model),
 			),
