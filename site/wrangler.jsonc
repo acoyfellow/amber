@@ -13,7 +13,7 @@
 		"directory": "./client/dist",
 		"binding": "ASSETS",
 		"not_found_handling": "single-page-application",
-		"run_worker_first": ["/api/*"]
+		"run_worker_first": ["/api/*", "/mcp"]
 	},
 	"durable_objects": {
 		"bindings": [
@@ -25,7 +25,10 @@
 			{ "name": "REPLAY", "class_name": "ReplayRunner" }
 		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Program", "StateMachineProgram", "ApprovalsAgent", "BenchProgress", "BenchStore", "ReplayRunner"] }],
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["Program", "StateMachineProgram", "ApprovalsAgent", "BenchProgress", "BenchStore", "ReplayRunner"] },
+		{ "tag": "v2" }
+	],
 	"worker_loaders": [{ "binding": "LOADER" }],
 	"workflows": [{ "name": "amber-bench", "binding": "BENCH_WORKFLOW", "class_name": "BenchWorkflow" }],
 	"rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }],

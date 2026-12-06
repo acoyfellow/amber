@@ -14,10 +14,13 @@ import { BenchProgress, BenchWorkflow } from "./bench/workflow";
 import { Program } from "./program";
 import { SWARM_PATH, SwarmRunJson } from "../shared/swarm";
 import { runSwarm } from "./swarm";
+import { handleAmberMcp } from "./mcp";
 
 export { ReplayRunner };
 
 export { ApprovalsAgent, BenchProgress, BenchStore, BenchWorkflow, Program, StateMachineProgram };
+
+export class DurabilityProgram extends Program {}
 
 type Env = BenchEnv & { readonly REPLAY: DurableObjectNamespace<ReplayRunner> } & { readonly BENCH_STORE: DurableObjectNamespace<BenchStore>; readonly ASSETS: Fetcher };
 
@@ -193,6 +196,8 @@ const bench = async (request: Request, env: Env, rawSystem: string | undefined):
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
+
+		if (url.pathname === "/mcp" || url.pathname === "/mcp/") return handleAmberMcp(request, env);
 
 		if (url.pathname === RPC_PATH) return rpcHandler(env)(request);
 
