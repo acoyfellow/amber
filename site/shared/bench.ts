@@ -1,15 +1,16 @@
 import { Schema } from "effect";
 
-export const BenchSystem = Schema.Literals(["amber", "workflows", "agents", "durable-object"]);
+export const BenchSystem = Schema.Literals(["amber", "workflows", "agents", "durability", "durable-object"]);
 
 export type BenchSystem = typeof BenchSystem.Type;
 
-export const BENCH_SYSTEMS: ReadonlyArray<BenchSystem> = ["amber", "workflows", "agents", "durable-object"];
+export const BENCH_SYSTEMS: ReadonlyArray<BenchSystem> = ["amber", "workflows", "agents", "durability", "durable-object"];
 
 export const SYSTEM_LABELS: Readonly<Record<BenchSystem, string>> = {
 	amber: "amber (DurableScript)",
 	workflows: "Cloudflare Workflows",
 	agents: "Agents SDK",
+	durability: "Durability (SQLite DO)",
 	"durable-object": "Plain Durable Object",
 };
 

@@ -1,20 +1,55 @@
-import { Duration, Option, Schema, Stream } from "effect";
+import { DurabilitySocketClient } from "durability/client";
+import { Effect, Option, Queue, Schema, Stream } from "effect";
 import { Subscription } from "foldkit";
-import { isRunning as isRunningOutcome } from "../../shared/protocol";
+import { ProgramId, SnapshotJson } from "../../shared/protocol";
+import type { Program } from "../../worker/program";
 import { Message } from "./message";
 import type { Model } from "./model";
 import type { ProgramClient } from "./rpc";
 
-const POLL = Duration.millis(300);
+const decodeSnapshot = Schema.decodeUnknownOption(SnapshotJson);
 
-const isRunning = (model: Model): boolean => Option.exists(Option.flatMap(model.snapshot, (snapshot) => snapshot.outcome), isRunningOutcome);
+const socketUrl = (id: string): string => {
+	const protocol = globalThis.location.protocol === "https:" ? "wss:" : "ws:";
+
+	return `${protocol}//${globalThis.location.host}/api/p/${encodeURIComponent(id)}/ws`;
+};
+
+const client = new DurabilitySocketClient<Program["socket"]>({ url: socketUrl });
+
+const liveStream = (id: string): Stream.Stream<Message> => {
+	if (typeof WebSocket === "undefined" || typeof globalThis.location === "undefined") return Stream.empty;
+
+	return Stream.callback<Message>((queue) =>
+		Effect.acquireRelease(
+			Effect.sync(() => {
+				const conn = client.connect(id);
+				const offSnapshot = conn.on.snapshot((raw) => {
+					const decoded = decodeSnapshot(raw);
+
+					if (Option.isSome(decoded)) Queue.offerUnsafe(queue, Message.GotSnapshot({ snapshot: decoded.value }));
+				});
+				const offResync = conn.on.resync(() => {
+					Queue.offerUnsafe(queue, Message.Polled());
+				});
+
+				return () => {
+					offSnapshot();
+					offResync();
+					conn.close();
+				};
+			}),
+			(cleanup) => Effect.sync(cleanup),
+		),
+	);
+};
 
 export const subscriptions = Subscription.make<Model, Message, ProgramClient>()((entry) => ({
-	poll: entry(
-		{ running: Schema.Boolean },
+	live: entry(
+		{ id: ProgramId },
 		{
-			modelToDependencies: (model) => ({ running: isRunning(model) }),
-			dependenciesToStream: ({ running }) => (running ? Stream.tick(POLL).pipe(Stream.map(() => Message.Polled())) : Stream.empty),
+			modelToDependencies: (model) => ({ id: model.id }),
+			dependenciesToStream: ({ id }) => liveStream(id),
 		},
 	),
 }));

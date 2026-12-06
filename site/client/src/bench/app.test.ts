@@ -18,22 +18,23 @@ describe("running all benchmarks", () => {
 			benchUpdate,
 			given(initialBenchModel),
 			message(BenchMessage.ClickedRunAll()),
-			model((current) => expect(current.phase).toEqual(BenchPhase.RunningCodemode({ queue: ["amber", "workflows", "agents", "durable-object"] }))),
+			model((current) => expect(current.phase).toEqual(BenchPhase.RunningCodemode({ queue: ["amber", "workflows", "agents", "durability", "durable-object"] }))),
 			Command.resolve(RunCodemode(), BenchMessage.FailedCodemode({ reason: "slow" })),
 			model((current) => {
-				expect(current.phase).toEqual(BenchPhase.RunningSystem({ system: "amber", queue: ["workflows", "agents", "durable-object"] }));
+				expect(current.phase).toEqual(BenchPhase.RunningSystem({ system: "amber", queue: ["workflows", "agents", "durability", "durable-object"] }));
 			}),
 			Command.resolve(RunSystem({ system: "amber" }), BenchMessage.GotRun({ run: { result: result("amber"), cached: false } })),
 			model((current) => {
-				expect(current.phase).toEqual(BenchPhase.RunningSystem({ system: "workflows", queue: ["agents", "durable-object"] }));
+				expect(current.phase).toEqual(BenchPhase.RunningSystem({ system: "workflows", queue: ["agents", "durability", "durable-object"] }));
 				expect(current.results.map((r) => r.system)).toEqual(["amber"]);
 			}),
 			Command.resolve(RunSystem({ system: "workflows" }), BenchMessage.FailedRun({ system: "workflows", reason: "boom" })),
 			Command.resolve(RunSystem({ system: "agents" }), BenchMessage.GotRun({ run: { result: result("agents"), cached: true } })),
+			Command.resolve(RunSystem({ system: "durability" }), BenchMessage.GotRun({ run: { result: result("durability"), cached: false } })),
 			Command.resolve(RunSystem({ system: "durable-object" }), BenchMessage.GotRun({ run: { result: result("durable-object"), cached: false } })),
 			model((current) => {
 				expect(current.phase).toEqual(BenchPhase.Idle());
-				expect(current.results.map((r) => r.system)).toEqual(["amber", "agents", "durable-object"]);
+				expect(current.results.map((r) => r.system)).toEqual(["amber", "agents", "durability", "durable-object"]);
 				expect(current.log.some((line) => line.includes("workflows: failed (boom)"))).toBe(true);
 			}),
 		);

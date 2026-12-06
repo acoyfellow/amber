@@ -5,6 +5,7 @@ import { AnswerOutcomeJson, AnswerText, ProgramId, ProgramRpcs, ProgramUnavailab
 import { BENCH_PATH, BenchResultJson, BenchRunJson, BenchSystem } from "../shared/bench";
 import { CodemodeResultJson, CodemodeRunJson } from "../shared/codemode";
 import { ApprovalsAgent } from "./bench/agent";
+import { DurabilityProgram } from "./bench/durability";
 import { runCodemode } from "./bench/codemode";
 import { ReplayRunner } from "./bench/replay";
 import { type BenchEnv, runBench } from "./bench/run";
@@ -15,7 +16,7 @@ import { Program } from "./program";
 
 export { ReplayRunner };
 
-export { ApprovalsAgent, BenchProgress, BenchStore, BenchWorkflow, Program, StateMachineProgram };
+export { ApprovalsAgent, BenchProgress, BenchStore, BenchWorkflow, DurabilityProgram, Program, StateMachineProgram };
 
 type Env = BenchEnv & { readonly REPLAY: DurableObjectNamespace<ReplayRunner> } & { readonly BENCH_STORE: DurableObjectNamespace<BenchStore>; readonly ASSETS: Fetcher };
 
@@ -81,7 +82,7 @@ const json = (status: number, body: string): Response => new Response(body, { st
 
 const refuse = (status: number, reason: string): Response => json(status, JSON.stringify({ error: reason }));
 
-const REST_ROUTE = /^\/api\/p\/([^/]+)(?:\/(start|answer|kill))?$/;
+const REST_ROUTE = /^\/api\/p\/([^/]+)(?:\/(start|answer|kill|ws))?$/;
 
 const USAGE = "GET /api/p/:id, POST /api/p/:id/start (body: program), POST /api/p/:id/answer (body: JSON), POST /api/p/:id/kill";
 
@@ -91,6 +92,8 @@ const rest = async (request: Request, env: Env, rawId: string, action: string | 
 	if (Option.isNone(id)) return refuse(400, "bad program id: use lowercase letters, digits and dashes");
 
 	const stub = programFor(env, id.value);
+
+	if (action === "ws") return stub.fetch(request);
 
 	if (action === undefined && request.method === "GET") return json(200, await stub.snapshot(id.value));
 
@@ -173,7 +176,7 @@ const bench = async (request: Request, env: Env, rawSystem: string | undefined):
 
 	const system = decodeSystem(rawSystem);
 
-	if (Option.isNone(system)) return refuse(404, "systems: amber, workflows, agents, durable-object");
+	if (Option.isNone(system)) return refuse(404, "systems: amber, workflows, agents, durability, durable-object");
 
 	if (request.method !== "POST") return refuse(405, `POST ${BENCH_PATH}/${system.value}`);
 

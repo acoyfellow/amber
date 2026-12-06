@@ -1,5 +1,5 @@
 const BASE = (process.env.BASE ?? "http://127.0.0.1:8787").replace(/\/$/, "");
-const SYSTEMS = (process.env.SYSTEMS ?? "amber,workflows,agents,durable-object").split(",");
+const SYSTEMS = (process.env.SYSTEMS ?? "amber,workflows,agents,durability,durable-object").split(",");
 
 const SYSTEMS_ONLY = process.env.SYSTEMS !== undefined;
 

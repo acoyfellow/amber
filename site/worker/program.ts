@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
+import { DurabilityAlarms } from "durability";
+import { DurabilitySocket, event } from "durability/socket";
 import { Match, Option, Result, Schema } from "effect";
-import { DurableScript, durableObjectStorage, external, type Outcome as AmberOutcome, type Tools } from "../../src";
+import { DurableScript, durabilityStorage, external, type Outcome as AmberOutcome, type Tools } from "../../src";
 import wasm from "../../engine/dq.wasm";
 import {
 	AnswerOutcomeJson,
@@ -93,9 +95,26 @@ export class Program extends DurableObject {
 
 	private logs: Array<string> = [];
 
+	readonly socket = new DurabilitySocket({
+		context: this.ctx,
+		channel: "amber",
+		inbound: {},
+		outbound: { snapshot: event<string>() },
+		retention: 32,
+	});
+
+	private readonly alarms = new DurabilityAlarms({
+		context: this.ctx,
+		channel: "amber",
+		alarmMinDelayMs: 1_000,
+		handlers: {
+			slice: () => this.onSlice(),
+		},
+	});
+
 	private readonly script = new DurableScript({
 		programId: this.ctx.id.toString(),
-		storage: durableObjectStorage(this.ctx.storage),
+		storage: durabilityStorage(this.ctx.storage, this.alarms.slice),
 		wasm,
 		budgetTicks: BUDGET_TICKS,
 		sliceGapMs: SLICE_GAP_MS,
@@ -141,7 +160,7 @@ export class Program extends DurableObject {
 
 		const outcome = ran.outcome;
 
-		if (!isLive(outcome)) await this.ctx.storage.deleteAlarm();
+		if (!isLive(outcome)) await this.alarms.slice.cancel();
 
 		const status = await this.script.status();
 
@@ -157,7 +176,7 @@ export class Program extends DurableObject {
 			logs: this.logs,
 		};
 
-		return this.save({
+		const saved = this.save({
 			...previous,
 			outcome: Option.some(outcome),
 			token: ran.token,
@@ -166,6 +185,10 @@ export class Program extends DurableObject {
 			objects: [...previous.objects, this.object].slice(-KEEP_OBJECTS),
 			baseSha: Option.match(status, { onNone: () => previous.baseSha, onSome: (current) => current.baseSha }),
 		});
+
+		this.socket.snapshot(encodeSnapshot(await this.snapshotOf(saved)));
+
+		return saved;
 	}
 
 	private exclusive<A>(work: () => Promise<A>): Promise<A> {
@@ -210,7 +233,7 @@ export class Program extends DurableObject {
 		this.ctx.abort("killed on request");
 	}
 
-	override async alarm(): Promise<void> {
+	private async onSlice(): Promise<void> {
 		const stored = decodeMeta(this.ctx.storage.kv.get<string>(META_KEY));
 
 		if (Option.isNone(stored)) return;
@@ -221,5 +244,21 @@ export class Program extends DurableObject {
 			if (Option.exists(meta.outcome, isRunning)) await this.record(meta, "alarm", Option.none(), () => this.script.alarm());
 			else await this.script.alarm().catch(() => undefined);
 		});
+	}
+
+	override alarm(info?: AlarmInvocationInfo): Promise<void> {
+		return this.alarms.alarm(info);
+	}
+
+	override fetch(request: Request): Promise<Response> {
+		return this.socket.fetch(request);
+	}
+
+	override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+		return this.socket.webSocketMessage(ws, message);
+	}
+
+	override webSocketClose(ws: WebSocket): void {
+		this.socket.webSocketClose(ws);
 	}
 }

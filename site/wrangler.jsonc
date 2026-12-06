@@ -20,12 +20,16 @@
 			{ "name": "PROGRAM", "class_name": "Program" },
 			{ "name": "STATE_MACHINE", "class_name": "StateMachineProgram" },
 			{ "name": "APPROVALS_AGENT", "class_name": "ApprovalsAgent" },
+			{ "name": "DURABILITY_PROGRAM", "class_name": "DurabilityProgram" },
 			{ "name": "BENCH_PROGRESS", "class_name": "BenchProgress" },
 			{ "name": "BENCH_STORE", "class_name": "BenchStore" },
 			{ "name": "REPLAY", "class_name": "ReplayRunner" }
 		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Program", "StateMachineProgram", "ApprovalsAgent", "BenchProgress", "BenchStore", "ReplayRunner"] }],
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["Program", "StateMachineProgram", "ApprovalsAgent", "BenchProgress", "BenchStore", "ReplayRunner"] },
+		{ "tag": "v2", "new_sqlite_classes": ["DurabilityProgram"] }
+	],
 	"worker_loaders": [{ "binding": "LOADER" }],
 	"workflows": [{ "name": "amber-bench", "binding": "BENCH_WORKFLOW", "class_name": "BenchWorkflow" }],
 	"rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }],

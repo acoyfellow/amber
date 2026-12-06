@@ -21,6 +21,7 @@ import {
 import { AnswerOutcomeJson, Finished, isRunning, isWaiting, ProgramId, type Snapshot, SnapshotJson } from "../../shared/protocol";
 import type { Program } from "../program";
 import type { ApprovalsAgent } from "./agent";
+import type { DurabilityProgram } from "./durability";
 import { APPROVALS_PROGRAM, LOOP_PROGRAM } from "./programs";
 import type { StateMachineProgram } from "./state-machine";
 import type { BenchProgress } from "./workflow";
@@ -29,6 +30,7 @@ export type BenchEnv = {
 	readonly PROGRAM: DurableObjectNamespace<Program>;
 	readonly STATE_MACHINE: DurableObjectNamespace<StateMachineProgram>;
 	readonly APPROVALS_AGENT: DurableObjectNamespace<ApprovalsAgent>;
+	readonly DURABILITY_PROGRAM: DurableObjectNamespace<DurabilityProgram>;
 	readonly BENCH_PROGRESS: DurableObjectNamespace<BenchProgress>;
 	readonly BENCH_WORKFLOW: Workflow;
 };
@@ -213,6 +215,8 @@ const stateMachine = (env: BenchEnv, name: string) => async (): Promise<Machine>
 
 const agent = (env: BenchEnv, name: string) => async (): Promise<Machine> => getAgentByName(env.APPROVALS_AGENT, name);
 
+const durability = (env: BenchEnv, name: string) => async (): Promise<Machine> => env.DURABILITY_PROGRAM.getByName(name);
+
 const workflowApprovals = async (env: BenchEnv): Promise<ApprovalsResult> => {
 	const name = runId("workflows");
 	const progress = () => env.BENCH_PROGRESS.getByName(name);
@@ -263,6 +267,7 @@ const NOTES: Readonly<Record<BenchSystem, ReadonlyArray<string>>> = {
 		"Loop wall time includes instance creation and 25 ms status polling.",
 	],
 	agents: ["Agent state is stored with setState; bytesPerPause is the length of that state as JSON.", "kill() calls ctx.abort(); the next call gets a new Agent instance that reloads its state."],
+	durability: ["Each decision and loop runs as an idempotent Durability operation in DO SQLite; bytesPerPause is the JSON state length.", "kill() calls ctx.abort(); the next call gets a new object that reloads state and pending operations from SQLite."],
 	"durable-object": ["A hand-written state machine: the same JSON in ctx.storage.kv.", "kill() calls ctx.abort(); the next call gets a new object that reloads its state."],
 };
 
@@ -276,6 +281,8 @@ const workloads = (env: BenchEnv, system: BenchSystem): Workloads => {
 	if (system === "workflows") return { approvals: () => workflowApprovals(env), loop: () => workflowLoop(env) };
 
 	if (system === "agents") return { approvals: () => machineApprovals(agent(env, name)), loop: () => machineLoop(agent(env, `${name}-loop`)) };
+
+	if (system === "durability") return { approvals: () => machineApprovals(durability(env, name)), loop: () => machineLoop(durability(env, `${name}-loop`)) };
 
 	return { approvals: () => machineApprovals(stateMachine(env, name)), loop: () => machineLoop(stateMachine(env, `${name}-loop`)) };
 };

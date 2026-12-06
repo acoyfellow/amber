@@ -1,4 +1,5 @@
 export { type AgentLike, agentStorage, attachScript } from "./agents";
+export { attachDurabilityScript, type DurabilityAlarmLike, durabilityStorage } from "./durability";
 export {
 	canTransition,
 	type CrashPoint,
