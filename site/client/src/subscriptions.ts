@@ -24,11 +24,13 @@ const liveStream = (id: string): Stream.Stream<Message> => {
 		Effect.acquireRelease(
 			Effect.sync(() => {
 				const conn = client.connect(id);
+
 				const offSnapshot = conn.on.snapshot((raw) => {
 					const decoded = decodeSnapshot(raw);
 
 					if (Option.isSome(decoded)) Queue.offerUnsafe(queue, Message.GotSnapshot({ snapshot: decoded.value }));
 				});
+
 				const offResync = conn.on.resync(() => {
 					Queue.offerUnsafe(queue, Message.Polled());
 				});
