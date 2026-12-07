@@ -14,7 +14,7 @@ globalThis.tool = function (name, args) {
   try { reply = __amberTool(name, { a: args === undefined ? null : args, at: __amberAt() }); }
   catch (cause) {
     if (cause instanceof TypeError && /cannot be suspended/.test(String(cause.message))) {
-      var hint = new TypeError('tool("' + name + '") was called inside a callback (forEach, map, filter, sort, reduce, a getter or a constructor argument). amber can only pause a direct call: use a for...of loop instead.');
+      var hint = new TypeError('tool("' + name + '") was called inside a native callback (such as sort, replace, a getter, or a thisArg callback) that cannot pause. Move the tool() call out of that callback.');
       hint.name = "NotPausable";
       throw hint;
     }
@@ -32,6 +32,125 @@ Math.random = function () {
   x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
   __amberRandom.s = x >>> 0;
   return (x >>> 0) / 4294967296;
+};
+Array.prototype.forEach = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  for (var i = 0; i < len; i++) if (i in this) {
+    if (thisArg === undefined) fn(this[i], i, this); else fn.call(thisArg, this[i], i, this);
+  }
+};
+Array.prototype.map = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  var out = new Array(len);
+  for (var i = 0; i < len; i++) if (i in this) {
+    out[i] = thisArg === undefined ? fn(this[i], i, this) : fn.call(thisArg, this[i], i, this);
+  }
+  return out;
+};
+Array.prototype.filter = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  var out = [];
+  for (var i = 0; i < len; i++) if (i in this) {
+    var ok = thisArg === undefined ? fn(this[i], i, this) : fn.call(thisArg, this[i], i, this);
+    if (ok) out.push(this[i]);
+  }
+  return out;
+};
+Array.prototype.flatMap = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  var out = [];
+  for (var i = 0; i < len; i++) if (i in this) {
+    var part = thisArg === undefined ? fn(this[i], i, this) : fn.call(thisArg, this[i], i, this);
+    if (Array.isArray(part)) { for (var j = 0; j < part.length; j++) out.push(part[j]); }
+    else out.push(part);
+  }
+  return out;
+};
+Array.prototype.find = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  for (var i = 0; i < len; i++) {
+    var ok = thisArg === undefined ? fn(this[i], i, this) : fn.call(thisArg, this[i], i, this);
+    if (ok) return this[i];
+  }
+  return undefined;
+};
+Array.prototype.findIndex = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  for (var i = 0; i < len; i++) {
+    var ok = thisArg === undefined ? fn(this[i], i, this) : fn.call(thisArg, this[i], i, this);
+    if (ok) return i;
+  }
+  return -1;
+};
+Array.prototype.some = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  for (var i = 0; i < len; i++) if (i in this) {
+    var ok = thisArg === undefined ? fn(this[i], i, this) : fn.call(thisArg, this[i], i, this);
+    if (ok) return true;
+  }
+  return false;
+};
+Array.prototype.every = function (fn, thisArg) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  for (var i = 0; i < len; i++) if (i in this) {
+    var ok = thisArg === undefined ? fn(this[i], i, this) : fn.call(thisArg, this[i], i, this);
+    if (!ok) return false;
+  }
+  return true;
+};
+Array.prototype.reduce = function (fn) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  var i = 0;
+  var acc;
+  if (arguments.length >= 2) acc = arguments[1];
+  else {
+    while (i < len && !(i in this)) i++;
+    if (i >= len) throw new TypeError("Reduce of empty array with no initial value");
+    acc = this[i++];
+  }
+  for (; i < len; i++) if (i in this) acc = fn(acc, this[i], i, this);
+  return acc;
+};
+Array.prototype.reduceRight = function (fn) {
+  if (typeof fn !== "function") throw new TypeError(fn + " is not a function");
+  var len = this.length >>> 0;
+  var i = len - 1;
+  var acc;
+  if (arguments.length >= 2) acc = arguments[1];
+  else {
+    while (i >= 0 && !(i in this)) i--;
+    if (i < 0) throw new TypeError("Reduce of empty array with no initial value");
+    acc = this[i--];
+  }
+  for (; i >= 0; i--) if (i in this) acc = fn(acc, this[i], i, this);
+  return acc;
+};
+var __amberAll = Promise.all;
+Promise.all = function (items) {
+  var out = [];
+  for (var x of items) {
+    if (x !== null && (typeof x === "object" || typeof x === "function") && typeof x.then === "function") return __amberAll.call(Promise, items);
+    out.push(x);
+  }
+  return out;
+};
+var __amberAllSettled = Promise.allSettled;
+Promise.allSettled = function (items) {
+  var out = [];
+  for (var x of items) {
+    if (x !== null && (typeof x === "object" || typeof x === "function") && typeof x.then === "function") return __amberAllSettled.call(Promise, items);
+    out.push({ status: "fulfilled", value: x });
+  }
+  return out;
 };
 `;
 

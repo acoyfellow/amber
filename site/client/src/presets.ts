@@ -1,23 +1,16 @@
 import { Schema } from "effect";
 import approvals from "../../programs/approvals.ts?raw";
-import dungeon from "../../programs/dungeon.ts?raw";
 import counter from "../../programs/counter.ts?raw";
 import loop from "../../programs/loop.ts?raw";
 import type { ToolCall } from "../../shared/protocol";
 
-export const PresetKey = Schema.Literals(["dungeon", "approvals", "counter", "loop"]);
+export const PresetKey = Schema.Literals(["approvals", "counter", "loop"]);
 
 export type PresetKey = typeof PresetKey.Type;
 
 export type Preset = { readonly key: PresetKey; readonly label: string; readonly blurb: string; readonly source: string };
 
 export const PRESETS: ReadonlyArray<Preset> = [
-	{
-		key: "dungeon",
-		label: "Dungeon",
-		blurb: "A whole dungeon crawl written as one while loop. Every choice freezes the game into a couple of KB. Kill the Durable Object between moves; the loop never notices.",
-		source: dungeon,
-	},
 	{
 		key: "approvals",
 		label: "Approvals",
@@ -50,8 +43,6 @@ export const suggestedAnswer = (call: ToolCall): string => {
 	if (call.name === "gh.list_issues") return JSON.stringify(SAMPLE_ISSUES, null, 2);
 
 	if (call.name === "ask_user") return "true";
-
-	if (call.name === "choose") return "0";
 
 	return "null";
 };

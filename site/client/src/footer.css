@@ -1,0 +1,200 @@
+.peek {
+	pointer-events: none;
+	z-index: 4;
+	width: min(150px, 32vw);
+	height: 136px;
+	position: absolute;
+	bottom: 100%;
+	left: 20px;
+	overflow: hidden;
+}
+
+.peek .astronaut {
+	width: 100%;
+	height: auto;
+	transform: translateY(calc((1 - var(--peek, 0)) * 100%)) rotate(calc((1 - var(--peek, 0)) * -10deg));
+	transform-origin: 50% 100%;
+	position: absolute;
+	bottom: 0;
+	left: 0;
+}
+
+.peek.settled .astronaut {
+	animation: 6s ease-in-out infinite chill;
+}
+
+.dragon {
+	vertical-align: -5px;
+	width: 64px;
+	height: 20px;
+	margin-left: 6px;
+	display: inline-block;
+}
+
+.dragon svg {
+	width: 64px;
+	height: 20px;
+	fill: #d97706;
+	display: block;
+}
+
+.dragon .wing-up {
+	animation: 2.4s step-end infinite wing-up;
+}
+
+.dragon .wing-down {
+	animation: 2.4s step-end infinite wing-down;
+}
+
+.dragon .belly {
+	fill: #fef3c7;
+	animation: 2.4s step-end infinite inhale;
+}
+
+.dragon .eye {
+	fill: #141312;
+}
+
+.dragon .fire rect {
+	fill: #ff5f08;
+	opacity: 0;
+}
+
+.dragon .fire .hot {
+	fill: #fef3c7;
+}
+
+.dragon .fire .f1 {
+	animation: 2.4s step-end infinite fire1;
+}
+
+.dragon .fire .f2 {
+	animation: 2.4s step-end infinite fire2;
+}
+
+.dragon .fire .f3 {
+	animation: 2.4s step-end infinite fire3;
+}
+
+.dragon .fire .f4 {
+	animation: 2.4s step-end infinite fire4;
+}
+
+@keyframes chill {
+	0%,
+	to {
+		translate: 0;
+		rotate: 0deg;
+	}
+	30% {
+		translate: 0 -4px;
+		rotate: -3deg;
+	}
+	60% {
+		translate: 0 -1px;
+		rotate: 2.5deg;
+	}
+}
+
+@keyframes wing-up {
+	0%,
+	25%,
+	50%,
+	75% {
+		opacity: 1;
+	}
+	12.5%,
+	37.5%,
+	62.5%,
+	87.5% {
+		opacity: 0;
+	}
+}
+
+@keyframes wing-down {
+	0%,
+	25%,
+	50%,
+	75% {
+		opacity: 0;
+	}
+	12.5%,
+	37.5%,
+	62.5%,
+	87.5% {
+		opacity: 1;
+	}
+}
+
+@keyframes inhale {
+	0%,
+	40%,
+	75%,
+	to {
+		opacity: 0;
+	}
+	45%,
+	70% {
+		opacity: 1;
+	}
+}
+
+@keyframes fire1 {
+	0%,
+	50% {
+		opacity: 0;
+	}
+	52%,
+	82% {
+		opacity: 1;
+	}
+	84%,
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes fire2 {
+	0%,
+	54% {
+		opacity: 0;
+	}
+	56%,
+	80% {
+		opacity: 1;
+	}
+	82%,
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes fire3 {
+	0%,
+	58% {
+		opacity: 0;
+	}
+	60%,
+	78% {
+		opacity: 1;
+	}
+	80%,
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes fire4 {
+	0%,
+	62% {
+		opacity: 0;
+	}
+	64%,
+	74% {
+		opacity: 0.8;
+	}
+	76%,
+	to {
+		opacity: 0;
+	}
+}

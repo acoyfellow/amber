@@ -1,14 +1,18 @@
 # amber
 
-> Pause code your agent wrote. An agent writes a script; the script calls tool() and freezes mid-loop until a human or a webhook answers. The whole running program, heap and call stack, is saved in a Cloudflare Durable Object and resumed. Nothing is replayed, so the script does not have to be deterministic.
+> A Cloudflare Durable Object harness for code your agent wrote. An agent writes a script; the script calls tool() and freezes mid-loop until a human or a webhook answers. Atomic SQLite commits, alarm loop slicing, crash recovery, read/write/external with idempotency keys, write gates, inspect(), and fork() come wired in. Nothing is replayed, so the script does not have to be deterministic.
 
 - Source: https://github.com/acoyfellow/amber
 - Install: npm install github:acoyfellow/amber effect
 - Benchmarks: https://amber.customer0.dev/benchmarks
+- Swarm demo: https://amber.customer0.dev/swarm (POST /api/swarm returns { items: [{ note, label, by, route: Decided | Escalated { pauseBytes }, verdict: Pass | Reject { expected }, events }], programs, pauses, passed, ms })
+- Coding-agent example: examples/pi (pi extension with amber_run, amber_status and /amber; 5-run release bench: 5/5 shipped both ways, 1 turn vs 2.8, 37,246 tokens vs 88,868, $0.051 vs $0.065, exact-command approvals vs plan approvals)
+- Related: for a pure-JS resumable VM in Node or Bun with async/await and AbortSignal (you bring storage and policies), see https://psychoscript.com. For hand-written workflows, use Cloudflare Workflows, the Agents SDK, or a plain Durable Object.
 
 ## API
 
 - DurableScript({ programId, storage, wasm, tools }): run(source), answer(token, value), alarm(), recover(), fork(), status()
+- Normal agent-written JavaScript works out of the box: async/await, Promise.all, array callbacks (map, forEach, filter, flatMap, find, findIndex, some, every, reduce, reduceRight), top-level return, and a bare { a, b: 1 } on the last line all pause and resume cleanly.
 - Program states: running, sliced, waiting, finished, failed. TRANSITIONS lists the allowed moves and canTransition(from, to) checks one; finished and failed are final, and waiting only moves to running. An illegal move throws IllegalTransition. run() starts over from any state.
 - read(schema, fn): runs inline, no snapshot; may repeat after a crash
 - write(schema, fn): snapshot first, gets an idempotency key; delivered at least once, deduplicate on the key
@@ -23,4 +27,4 @@
 ## Limits
 
 - Scripts have no npm packages, no fetch, no timers; everything outside goes through tools
-- Experimental, version 0.1
+- Experimental, version 0.2; tools run one step at a time (no timers or background event loop)

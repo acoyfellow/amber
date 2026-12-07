@@ -2,7 +2,7 @@
 
 **Pause code your agent wrote.**
 
-**Live demo:** [amber.customer0.dev](https://amber.customer0.dev): play a dungeon that is one `while` loop, and kill the server between moves. [Benchmarks](https://amber.customer0.dev/benchmarks) · [Roadmap](./ROADMAP.md)
+**Live demo:** [amber.customer0.dev](https://amber.customer0.dev): play a dungeon that is one `while` loop, and kill the server between moves. [Swarm](https://amber.customer0.dev/swarm) · [Benchmarks](https://amber.customer0.dev/benchmarks) · [Roadmap](./ROADMAP.md)
 
 amber runs a script an LLM wrote at runtime inside a Cloudflare Durable Object. When the script calls
 `tool("ask_human", …)`, amber freezes the whole program: call stack, loop counters, closures, objects.
@@ -25,7 +25,22 @@ for (const issue of tool("list_issues", {})) {
 It's built on [dquickts](https://github.com/stencil-hq/dquickts), a QuickJS fork that can snapshot a
 running program, compiled to WebAssembly.
 
-> Status: experimental, 0.1. The API may change. Not published to npm yet; install from GitHub.
+> Status: experimental, 0.2. The API may change. Not published to npm yet; install from GitHub.
+
+## Where amber fits
+
+| If you need | Use | Why |
+| --- | --- | --- |
+| A workflow you write and deploy yourself | [Workflows](https://developers.cloudflare.com/workflows/), [Agents SDK](https://developers.cloudflare.com/agents/), or a plain Durable Object | Plain V8 resumes faster with no interpreter overhead. |
+| A pure-JS resumable VM in Node or Bun | [Psychoscript](https://psychoscript.com) | No WASM, real `async`/`await`, and built-in `AbortSignal`. It gives you snapshot bytes; you bring storage, scheduling, and policies. |
+| Agent-written scripts on Cloudflare Durable Objects | **amber** | Atomic SQLite commits, alarm loop slicing, crash recovery, `read`/`write`/`external` with idempotency keys, write gates, `inspect()`, and `fork()`. |
+
+amber currently runs on [dquickts](https://github.com/stencil-hq/dquickts) (QuickJS in 1.5 MB WASM)
+and supports normal agent-written JavaScript out of the box: `async`/`await`, `Promise.all`, array
+callbacks (`.map()`, `.forEach()`, `.filter()`, `.reduce()`, `.find()`, `.some()`, `.every()`,
+`.flatMap()`), top-level `return`, and bare `{ a, b: 1 }` objects. Psychoscript is a pure-JS VM with
+`AbortSignal`, and leaves storage, alarms, and write policies to you. They solve adjacent layers of
+the same problem: amber's harness could sit on a pure-JS VM too.
 
 ## Why not replay?
 
@@ -90,10 +105,10 @@ Every call returns an `Outcome`:
 | --- | --- |
 | `Waiting` | Stopped at an external tool. Has `name`, `args`, `token`, `step`, `deadline`. Show it to a human, then call `answer(token, value)`. |
 | `Running` | A long synchronous loop used its tick budget. An alarm continues it. |
-| `Finished` | Has `result`, the script's last expression. |
+| `Finished` | Has `result`, the script's last expression. A bare `{ a, b: 1 }` on the last line counts as an object, not a block. |
 | `Failed` | Has `error` and `message`: a script exception, `SnapshotTooLarge`, or `Lost`. |
 
-A complete runnable Worker is in [`examples/approvals`](examples/approvals).
+A complete runnable Worker is in [`examples/approvals`](examples/approvals). A [pi](https://github.com/earendil-works/pi) extension that lets a coding agent run pausable scripts with exact-command approval is in [`examples/pi`](examples/pi).
 
 ## Three kinds of tools
 

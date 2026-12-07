@@ -1,6 +1,7 @@
 import { Effect, Layer, Option, Result, Schema } from "effect";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
+import { validateCallbackUrl } from "../shared/callback";
 import { AnswerOutcomeJson, AnswerText, ProgramId, ProgramRpcs, ProgramUnavailable, RPC_PATH, SnapshotJson, Source } from "../shared/protocol";
 import { BENCH_PATH, BenchResultJson, BenchRunJson, BenchSystem } from "../shared/bench";
 import { CodemodeResultJson, CodemodeRunJson } from "../shared/codemode";
@@ -13,6 +14,9 @@ import { StateMachineProgram } from "./bench/state-machine";
 import { BenchStore } from "./bench/store";
 import { BenchProgress, BenchWorkflow } from "./bench/workflow";
 import { Program } from "./program";
+import { SWARM_PATH, SwarmRunJson } from "../shared/swarm";
+import { runSwarm } from "./swarm";
+import { handleAmberMcp } from "./mcp";
 
 export { ReplayRunner };
 
@@ -102,15 +106,30 @@ const rest = async (request: Request, env: Env, rawId: string, action: string | 
 	if (action === "start") {
 		const source = decodeSource(await request.text());
 
-		return Option.isNone(source) ? refuse(400, "the program must be 1 to 8000 characters") : json(200, await stub.start(id.value, source.value));
+		if (Option.isNone(source)) return refuse(400, "the program must be 1 to 8000 characters");
+
+		const rawCbUrl = request.headers.get("x-amber-callback-url");
+
+		let cbUrl: string | null = null;
+
+		if (rawCbUrl !== null && rawCbUrl.trim().length > 0) {
+			const checked = validateCallbackUrl(rawCbUrl);
+
+			if (Result.isFailure(checked)) return refuse(400, checked.failure);
+
+			cbUrl = checked.success;
+		}
+
+		return json(200, await stub.start(id.value, source.value, cbUrl));
 	}
 
 	if (action === "answer") {
 		const answer = decodeAnswerText(await request.text());
+		const idemKey = request.headers.get("x-amber-idempotency-key");
 
 		if (Option.isNone(answer)) return refuse(400, "the answer must be 1 to 16000 characters of JSON");
 
-		const outcome = await Effect.runPromise(decodeAnswer(await stub.answer(id.value, answer.value)).pipe(Effect.result));
+		const outcome = await Effect.runPromise(decodeAnswer(await stub.answer(id.value, answer.value, idemKey)).pipe(Effect.result));
 
 		return Result.match(outcome, {
 			onFailure: () => refuse(500, "could not read the answer outcome"),
@@ -195,6 +214,8 @@ export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
 
+		if (url.pathname === "/mcp" || url.pathname === "/mcp/") return handleAmberMcp(request, env);
+
 		if (url.pathname === RPC_PATH) return rpcHandler(env)(request);
 
 		if (url.pathname === `${RPC_PATH}/`) return rpcHandler(env)(new Request(new URL(RPC_PATH, url), request));
@@ -202,6 +223,8 @@ export default {
 		const route = REST_ROUTE.exec(url.pathname);
 
 		if (route !== null) return rest(request, env, route[1] ?? "", route[2]);
+
+		if (url.pathname === SWARM_PATH) return request.method === "POST" ? json(200, Schema.encodeSync(SwarmRunJson)(await runSwarm())) : refuse(405, `POST ${SWARM_PATH}`);
 
 		const benchRoute = BENCH_ROUTE.exec(url.pathname);
 

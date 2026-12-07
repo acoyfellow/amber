@@ -1,0 +1,3 @@
+% Never call eval() inside Amber engine or Worker source.
+ref(From, "eval", "call", File, Line), amber_worker_prefix(Dir), startsWith(File, Dir)
+

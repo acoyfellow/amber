@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 148" fill="none">
+  <g transform="translate(8 18) scale(0.218)">
+    
+  <defs>
+    <clipPath id="cube-clip">
+      <path d="M 223.09 77.00 Q 256.00 58.00 288.91 77.00 L 394.56 138.00 Q 427.47 157.00 427.47 195.00 L 427.47 317.00 Q 427.47 355.00 394.56 374.00 L 288.91 435.00 Q 256.00 454.00 223.09 435.00 L 117.44 374.00 Q 84.53 355.00 84.53 317.00 L 84.53 195.00 Q 84.53 157.00 117.44 138.00 Z"/>
+    </clipPath>
+    <radialGradient id="core-glow" cx="46%" cy="44%" r="54%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="28%" stop-color="#FDE68A"/>
+      <stop offset="62%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </radialGradient>
+    <linearGradient id="top-glass" x1="256" y1="60" x2="256" y2="262" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#FDE68A" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="left-glass" x1="86" y1="170" x2="256" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.36"/>
+      <stop offset="55%" stop-color="#D97706" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#92400E" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="right-glass" x1="256" y1="220" x2="426" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B45309" stop-opacity="0.46"/>
+      <stop offset="58%" stop-color="#78350F" stop-opacity="0.74"/>
+      <stop offset="100%" stop-color="#451A03" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="rim-stroke" x1="120" y1="75" x2="395" y2="438" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF3C7" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#FBBF24" stop-opacity="0.75"/>
+      <stop offset="72%" stop-color="#B45309" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#451A03" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="top-sheen" x1="150" y1="110" x2="340" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#FFFBEB" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="fossil-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#451A03" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#451A03" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="y-highlight" x1="120" y1="168" x2="256" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#FDE68A" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="y-right" x1="392" y1="168" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF3C7" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#FDE68A" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#cube-clip)">
+    <path d="M 223.09 77.00 Q 256.00 58.00 288.91 77.00 L 394.56 138.00 Q 427.47 157.00 427.47 195.00 L 427.47 317.00 Q 427.47 355.00 394.56 374.00 L 288.91 435.00 Q 256.00 454.00 223.09 435.00 L 117.44 374.00 Q 84.53 355.00 84.53 317.00 L 84.53 195.00 Q 84.53 157.00 117.44 138.00 Z" fill="url(#core-glow)"/>
+    <path d="M 256.0 58.0 L 256 256 L 84.5 355.0 L 84.5 157.0 Z" fill="#FDE68A" fill-opacity="0.18"/>
+    <path d="M 256.0 58.0 L 427.5 157.0 L 427.5 355.0 L 256 256 Z" fill="#78350F" fill-opacity="0.16"/>
+    <path d="M 233.48 114.56 Q 256.00 101.56 278.52 114.56 L 367.23 165.78 Q 389.75 178.78 389.75 204.78 L 389.75 307.22 Q 389.75 333.22 367.23 346.22 L 278.52 397.44 Q 256.00 410.44 233.48 397.44 L 144.77 346.22 Q 122.25 333.22 122.25 307.22 L 122.25 204.78 Q 122.25 178.78 144.77 165.78 Z" fill="#FFFBEB" fill-opacity="0.16" stroke="#FEF3C7" stroke-opacity="0.32" stroke-width="2.5"/>
+    <ellipse cx="268" cy="272" rx="88" ry="64" transform="rotate(-24 268 272)" fill="url(#fossil-shadow)"/>
+    
+  <g transform="translate(256.0 260.0) rotate(-34) scale(0.96)">
+    <path d="M -6 -22 C -34 -56 -82 -60 -92 -36 C -99 -20 -64 0 -13 2 Z" fill="#4A1E08" fill-opacity="0.72" stroke="#2B1104" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 6 -22 C 34 -56 82 -60 92 -36 C 99 -20 64 0 13 2 Z" fill="#4A1E08" fill-opacity="0.72" stroke="#2B1104" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M -7 2 C -34 -2 -64 10 -66 26 C -68 38 -40 40 -10 22 Z" fill="#4A1E08" fill-opacity="0.56" stroke="#2B1104" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M 7 2 C 34 -2 64 10 66 26 C 68 38 40 40 10 22 Z" fill="#4A1E08" fill-opacity="0.56" stroke="#2B1104" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M -16 -32 Q -46 -37 -66 -27 M 16 -32 Q 46 -37 66 -27" fill="none" stroke="#2B1104" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+    <path d="M -4 -52 Q -14 -76 -26 -84 M 4 -52 Q 14 -76 26 -84" fill="none" stroke="#2B1104" stroke-width="4" stroke-linecap="round"/>
+    <path d="M -10 -14 L -32 -4 L -46 14 M 10 -14 L 32 -4 L 46 14" fill="none" stroke="#2B1104" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -8 18 L -28 42 L -34 66 M 8 18 L 28 42 L 34 66" fill="none" stroke="#2B1104" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="0" cy="-46" r="10.5" fill="#2B1104"/>
+    <ellipse cx="0" cy="-14" rx="13" ry="22" fill="#2B1104"/>
+    <path d="M -9 8 C -11 38 -6 70 0 92 C 6 70 11 38 9 8 Z" fill="#2B1104"/>
+  </g>
+    <path d="M 236.95 69.00 Q 256.00 58.00 275.05 69.00 L 408.42 146.00 Q 427.47 157.00 408.42 168.00 L 275.05 245.00 Q 256.00 256.00 236.95 245.00 L 103.58 168.00 Q 84.53 157.00 103.58 146.00 Z" fill="url(#top-glass)"/>
+    <path d="M 84.53 179.00 Q 84.53 157.00 103.58 168.00 L 236.95 245.00 Q 256.00 256.00 256.00 278.00 L 256.00 432.00 Q 256.00 454.00 236.95 443.00 L 103.58 366.00 Q 84.53 355.00 84.53 333.00 Z" fill="url(#left-glass)"/>
+    <path d="M 256.00 278.00 Q 256.00 256.00 275.05 245.00 L 408.42 168.00 Q 427.47 157.00 427.47 179.00 L 427.47 333.00 Q 427.47 355.00 408.42 366.00 L 275.05 443.00 Q 256.00 454.00 256.00 432.00 Z" fill="url(#right-glass)"/>
+    <path d="M 108.5 163.0 L 256.0 80.0 L 403.5 163.0 L 256 242.0 Z" fill="url(#top-sheen)"/>
+    <path d="M 102.5 167.0 L 256 256 L 256 432.0" stroke="url(#y-highlight)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 409.5 167.0 L 256 256" stroke="url(#y-right)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="256" cy="256" r="7" fill="#FFFBEB" fill-opacity="0.72"/>
+    <circle cx="176" cy="204" r="6" fill="#FFFBEB" fill-opacity="0.58"/>
+    <circle cx="192" cy="188" r="3" fill="#FFFBEB" fill-opacity="0.48"/>
+    <circle cx="332" cy="316" r="4.5" fill="#FDE68A" fill-opacity="0.34"/>
+    <path d="M 227.42 87.37 Q 256.00 70.87 284.58 87.37 L 387.75 146.94 Q 416.33 163.44 416.33 196.44 L 416.33 315.56 Q 416.33 348.56 387.75 365.06 L 284.58 424.63 Q 256.00 441.13 227.42 424.63 L 124.25 365.06 Q 95.67 348.56 95.67 315.56 L 95.67 196.44 Q 95.67 163.44 124.25 146.94 Z" stroke="#FFFBEB" stroke-opacity="0.28" stroke-width="2.5"/>
+  </g>
+  <path d="M 223.09 77.00 Q 256.00 58.00 288.91 77.00 L 394.56 138.00 Q 427.47 157.00 427.47 195.00 L 427.47 317.00 Q 427.47 355.00 394.56 374.00 L 288.91 435.00 Q 256.00 454.00 223.09 435.00 L 117.44 374.00 Q 84.53 355.00 84.53 317.00 L 84.53 195.00 Q 84.53 157.00 117.44 138.00 Z" stroke="url(#rim-stroke)" stroke-width="7"/>
+
+  </g>
+  <text x="136" y="78" fill="#F5F3EF" font-family="'Google Sans Flex','Google Sans',system-ui,-apple-system,sans-serif" font-size="58" font-weight="600" letter-spacing="-0.03em">amber</text>
+  <text x="138" y="110" fill="#A09990" font-family="'Google Sans Flex','Google Sans',system-ui,-apple-system,sans-serif" font-size="20" font-weight="400">Pause code your agent wrote.</text>
+</svg>

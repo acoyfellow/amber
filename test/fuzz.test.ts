@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { URL } from "node:url";
 import { Schema } from "effect";
 import { expect, test } from "vitest";
 import { type CrashPoint, DurableScript, external, memoryStorage, NoProgram, type Outcome, read, type ScriptStorage, SimulatedCrash, write } from "../src";

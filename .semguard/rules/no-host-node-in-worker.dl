@@ -1,0 +1,3 @@
+% Core and Worker source (src/ and site/worker/) must never import host-only Node builtins (node:fs, node:child_process, node:os).
+ref(From, To, "use", File, Line), amber_worker_prefix(Dir), startsWith(File, Dir), forbidden_node_mod(Mod), startsWith(To, Mod)
+

@@ -1,9 +1,11 @@
+import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
-import { defineMessageUnion } from "foldkit/message";
 import { Snapshot } from "../../shared/protocol";
+import { PlayTab } from "./model";
 import { PresetKey } from "./presets";
 
-export const Message = defineMessageUnion({
+export const Message = UiSchema.TaggedEnum({
+	PickedPlayTab: { tab: PlayTab },
 	PickedPreset: { preset: PresetKey },
 	EditedSource: { value: Schema.String },
 	ClickedRun: {},
@@ -16,7 +18,6 @@ export const Message = defineMessageUnion({
 	GotSnapshot: { snapshot: Snapshot },
 	FailedRequest: { reason: Schema.String },
 	Polled: {},
-	CompletedNavigation: {},
 });
 
 export type Message = typeof Message.Type;

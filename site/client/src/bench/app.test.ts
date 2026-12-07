@@ -1,7 +1,8 @@
-import { Command, given, message, model, story } from "foldkit/story";
+import { Story } from "@effect/ui/testing";
+import { Effect } from "effect";
 import { describe, expect, test } from "vitest";
 import type { BenchResult, BenchSystem } from "../../../shared/bench";
-import { BenchMessage, BenchPhase, benchUpdate, initialBenchModel, RunCodemode, RunSystem } from "./app";
+import { BenchMessage, BenchPage, BenchPhase, initialBenchModel, LoadBoard, LoadCodemode, RunCodemode, RunSystem } from "./app";
 import { countLines } from "./sources";
 
 const result = (system: BenchSystem): BenchResult => ({
@@ -12,43 +13,41 @@ const result = (system: BenchSystem): BenchResult => ({
 	notes: [],
 });
 
+const runStory = (body: (s: Story.Steps<typeof BenchPage>) => void): void =>
+	Effect.gen(function* () {
+		const s = yield* Story.make(BenchPage, {});
+
+		s.resolve(LoadBoard, BenchMessage.GotBoard({ board: { latest: [], runs: [] } })).resolve(LoadCodemode, BenchMessage.NoCodemodeYet());
+		body(s);
+	}).pipe(Effect.scoped, Effect.runSync);
+
 describe("running all benchmarks", () => {
 	test("Run all runs codemode-pause first, then every system one at a time", () => {
-		story(
-			benchUpdate,
-			given(initialBenchModel),
-			message(BenchMessage.ClickedRunAll()),
-			model((current) => expect(current.phase).toEqual(BenchPhase.RunningCodemode({ queue: ["amber", "workflows", "agents", "durability", "durable-object"] }))),
-			Command.resolve(RunCodemode(), BenchMessage.FailedCodemode({ reason: "slow" })),
-			model((current) => {
-				expect(current.phase).toEqual(BenchPhase.RunningSystem({ system: "amber", queue: ["workflows", "agents", "durability", "durable-object"] }));
-			}),
-			Command.resolve(RunSystem({ system: "amber" }), BenchMessage.GotRun({ run: { result: result("amber"), cached: false } })),
-			model((current) => {
-				expect(current.phase).toEqual(BenchPhase.RunningSystem({ system: "workflows", queue: ["agents", "durability", "durable-object"] }));
-				expect(current.results.map((r) => r.system)).toEqual(["amber"]);
-			}),
-			Command.resolve(RunSystem({ system: "workflows" }), BenchMessage.FailedRun({ system: "workflows", reason: "boom" })),
-			Command.resolve(RunSystem({ system: "agents" }), BenchMessage.GotRun({ run: { result: result("agents"), cached: true } })),
-			Command.resolve(RunSystem({ system: "durability" }), BenchMessage.GotRun({ run: { result: result("durability"), cached: false } })),
-			Command.resolve(RunSystem({ system: "durable-object" }), BenchMessage.GotRun({ run: { result: result("durable-object"), cached: false } })),
-			model((current) => {
-				expect(current.phase).toEqual(BenchPhase.Idle());
-				expect(current.results.map((r) => r.system)).toEqual(["amber", "agents", "durability", "durable-object"]);
-				expect(current.log.some((line) => line.includes("workflows: failed (boom)"))).toBe(true);
-			}),
-		);
+		runStory((s) => {
+			s.send(BenchMessage.ClickedRunAll());
+			expect(s.model.phase).toEqual(BenchPhase.RunningCodemode({ queue: ["amber", "workflows", "agents", "durability", "durable-object"] }));
+			s.resolve(RunCodemode, BenchMessage.FailedCodemode({ reason: "slow" }));
+			expect(s.model.phase).toEqual(BenchPhase.RunningSystem({ system: "amber", queue: ["workflows", "agents", "durability", "durable-object"] }));
+			s.resolve(RunSystem.make({ system: "amber" }), BenchMessage.GotRun({ run: { result: result("amber"), cached: false } }));
+			expect(s.model.phase).toEqual(BenchPhase.RunningSystem({ system: "workflows", queue: ["agents", "durability", "durable-object"] }));
+			expect(s.model.results.map((r) => r.system)).toEqual(["amber"]);
+			s.resolve(RunSystem.make({ system: "workflows" }), BenchMessage.FailedRun({ system: "workflows", reason: "boom" }));
+			s.resolve(RunSystem.make({ system: "agents" }), BenchMessage.GotRun({ run: { result: result("agents"), cached: true } }));
+			s.resolve(RunSystem.make({ system: "durability" }), BenchMessage.GotRun({ run: { result: result("durability"), cached: false } }));
+			s.resolve(RunSystem.make({ system: "durable-object" }), BenchMessage.GotRun({ run: { result: result("durable-object"), cached: false } }));
+			expect(s.model.phase).toEqual(BenchPhase.Idle());
+			expect(s.model.results.map((r) => r.system)).toEqual(["amber", "agents", "durability", "durable-object"]);
+			expect(s.model.log.some((line) => line.includes("workflows: failed (boom)"))).toBe(true);
+		});
 	});
 
 	test("A second click while a run is in flight does nothing", () => {
 		const running = { ...initialBenchModel, phase: BenchPhase.RunningSystem({ system: "agents", queue: ["durable-object"] }) };
 
-		story(
-			benchUpdate,
-			given(running),
-			message(BenchMessage.ClickedRunAll()),
-			model((current) => expect(current).toEqual(running)),
-		);
+		runStory((s) => {
+			s.given(running).send(BenchMessage.ClickedRunAll()).expectNone();
+			expect(s.model).toEqual(running);
+		});
 	});
 });
 

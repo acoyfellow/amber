@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 import { DurableScript, type MemoryStorage, memoryStorage, type ScriptOptions, type Tools } from "../src";
 
 type ModuleConstructor = new (bytes: Uint8Array) => WebAssembly.Module;

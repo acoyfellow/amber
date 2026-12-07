@@ -1,5 +1,6 @@
 import { Effect, Option, Result, Schema } from "effect";
 import { Engine, type Ran, sha256 } from "./engine";
+import { prepareSource } from "./completion";
 import { PRELUDE, reseeded, thrown, value } from "./prelude";
 import type { ScriptStorage } from "./storage";
 import type { Tool, ToolContext, Tools } from "./tools";
@@ -560,7 +561,7 @@ export class DurableScript {
 
 		const started = await this.saveMeta({ ...meta, baseSha: base.sha, step: 0, state: "running", pending: null, chunks: 0 });
 
-		return this.drive(engine, Effect.runSync(engine.start(PRELUDE + meta.source)), started);
+		return this.drive(engine, Effect.runSync(engine.start(PRELUDE + prepareSource(meta.source))), started);
 	}
 
 	run(source: string): Promise<Outcome> {

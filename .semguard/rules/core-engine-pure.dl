@@ -1,0 +1,2 @@
+% Core QuickJS/Wasm durable engine in src/ must never import site/, examples/, or cloudflare:workers.
+ref(From, To, "use", File, Line), startsWith(File, "src/"), forbidden_core_target(Prefix), startsWith(To, Prefix)

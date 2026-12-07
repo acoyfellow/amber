@@ -1,4 +1,5 @@
-import type { Html, HtmlBuilder } from "foldkit/html";
+import type { View } from "@effect/ui";
+import type { Html } from "@effect/ui/html";
 
 const KEYWORDS = new Set([
 	"as",
@@ -100,5 +101,5 @@ export const tokenize = (source: string): ReadonlyArray<Token> => {
 	return tokens;
 };
 
-export const highlight = <M>(h: HtmlBuilder<M>, source: string): ReadonlyArray<Html | string> =>
-	tokenize(source).map((token) => (token.kind === "plain" ? token.text : h.span([h.Class(CLASS[token.kind])], [token.text])));
+export const highlight = <M>(h: Html.H<M>, source: string): ReadonlyArray<View.Content<M> | string> =>
+	tokenize(source).map((token) => (token.kind === "plain" ? token.text : h.span.class(CLASS[token.kind]).children(token.text)));

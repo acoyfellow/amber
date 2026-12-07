@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <mask id="y-cutout">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="256" cy="256" r="94" fill="#000"/>
+    </mask>
+  </defs>
+  <path d="M 223.09 77.00 Q 256.00 58.00 288.91 77.00 L 394.56 138.00 Q 427.47 157.00 427.47 195.00 L 427.47 317.00 Q 427.47 355.00 394.56 374.00 L 288.91 435.00 Q 256.00 454.00 223.09 435.00 L 117.44 374.00 Q 84.53 355.00 84.53 317.00 L 84.53 195.00 Q 84.53 157.00 117.44 138.00 Z" stroke="#141312" stroke-width="26" stroke-linejoin="round"/>
+  <g mask="url(#y-cutout)">
+    <path d="M 98.5 165.0 L 256 256 L 413.5 165.0 M 256 256 L 256 438.0" stroke="#141312" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+  </g>
+  
+  <g transform="translate(256.0 260.0) rotate(-34) scale(0.94)">
+    <path d="M -6 -22 C -34 -56 -82 -60 -92 -36 C -99 -20 -64 0 -13 2 Z" fill="#141312" fill-opacity="0.24" stroke="#141312" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 6 -22 C 34 -56 82 -60 92 -36 C 99 -20 64 0 13 2 Z" fill="#141312" fill-opacity="0.24" stroke="#141312" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M -7 2 C -34 -2 -64 10 -66 26 C -68 38 -40 40 -10 22 Z" fill="#141312" fill-opacity="0.19" stroke="#141312" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M 7 2 C 34 -2 64 10 66 26 C 68 38 40 40 10 22 Z" fill="#141312" fill-opacity="0.19" stroke="#141312" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M -16 -32 Q -46 -37 -66 -27 M 16 -32 Q 46 -37 66 -27" fill="none" stroke="#141312" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+    <path d="M -4 -52 Q -14 -76 -26 -84 M 4 -52 Q 14 -76 26 -84" fill="none" stroke="#141312" stroke-width="4" stroke-linecap="round"/>
+    <path d="M -10 -14 L -32 -4 L -46 14 M 10 -14 L 32 -4 L 46 14" fill="none" stroke="#141312" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -8 18 L -28 42 L -34 66 M 8 18 L 28 42 L 34 66" fill="none" stroke="#141312" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="0" cy="-46" r="10.5" fill="#141312"/>
+    <ellipse cx="0" cy="-14" rx="13" ry="22" fill="#141312"/>
+    <path d="M -9 8 C -11 38 -6 70 0 92 C 6 70 11 38 9 8 Z" fill="#141312"/>
+  </g>
+</svg>
