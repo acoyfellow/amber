@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Option, Result, Schema } from "effect";
@@ -10,8 +10,19 @@ import { type AmberMcpEnv, handleAmberMcp } from "../site/worker/mcp";
 import { DurableScript, external, memoryStorage, type Outcome as AmberOutcome, type Tools, write } from "../src";
 import { wasm } from "./support";
 
-const SPOCK_BIN = join(homedir(), ".local/bin/spock");
-const SEMGUARD_BIN = join(homedir(), ".local/bin/semguard");
+const findBinary = (name: string): string | null => {
+	const local = join(homedir(), ".local/bin", name);
+	if (existsSync(local)) return local;
+	const pathDirs = (process.env.PATH ?? "").split(":");
+	for (const dir of pathDirs) {
+		const candidate = join(dir, name);
+		if (dir && existsSync(candidate)) return candidate;
+	}
+	return null;
+};
+
+const SPOCK_BIN = findBinary("spock");
+const SEMGUARD_BIN = findBinary("semguard");
 const REPO = resolve(__dirname, "..");
 const SPEC = join(REPO, "specs/amber_program.spock");
 
@@ -314,11 +325,12 @@ describe("Amber MCP: checkpoint auto-resolve, terminal amber_kill, pendingAsk id
 		expect(rejected.payload.ok).toBe(false);
 	});
 
-	it("passes spock test, spock prove, and real-execution spock trace on specs/amber_program.spock with 100% action and field coverage", async () => {
-		const testOut = execFileSync(SPOCK_BIN, ["test", SPEC], { encoding: "utf8" });
+	it.skipIf(!SPOCK_BIN)("passes spock test, spock prove, and real-execution spock trace on specs/amber_program.spock with 100% action and field coverage", async () => {
+		const spockBin = SPOCK_BIN!;
+		const testOut = execFileSync(spockBin, ["test", SPEC], { encoding: "utf8" });
 		expect(testOut).toContain("4 passed, 0 failed");
 
-		const proveOut = execFileSync(SPOCK_BIN, ["prove", SPEC, "--model", "amber_enforced"], { encoding: "utf8" });
+		const proveOut = execFileSync(spockBin, ["prove", SPEC, "--model", "amber_enforced"], { encoding: "utf8" });
 		expect(proveOut).toContain("obligations");
 
 		const env = createFakeMcpEnv();
@@ -457,7 +469,7 @@ describe("Amber MCP: checkpoint auto-resolve, terminal amber_kill, pendingAsk id
 		try {
 			writeFileSync(tracePath, `${traceEvents.map((e) => JSON.stringify(e)).join("\n")}\n`);
 			const traceOut = execFileSync(
-				SPOCK_BIN,
+				spockBin,
 				["trace", SPEC, tracePath, "--model", "amber_enforced", "--require-all-actions", "--require-all-fields"],
 				{ encoding: "utf8" },
 			);
@@ -467,8 +479,8 @@ describe("Amber MCP: checkpoint auto-resolve, terminal amber_kill, pendingAsk id
 		}
 	});
 
-	it("passes semguard check with 0 violations across all 4 Datalog architecture rules", () => {
-		const out = execFileSync(SEMGUARD_BIN, ["check", "--root", REPO], { encoding: "utf8" });
+	it.skipIf(!SEMGUARD_BIN)("passes semguard check with 0 violations across all 4 Datalog architecture rules", () => {
+		const out = execFileSync(SEMGUARD_BIN!, ["check", "--no-server", "--root", REPO], { encoding: "utf8" });
 		expect(out).toContain("No violations from 4 rules");
 	});
 });
