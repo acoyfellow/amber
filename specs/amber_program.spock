@@ -1,0 +1,155 @@
+type ProgState = | Empty | Running | WaitingAsk | Finished | Failed
+
+const ENFORCE_CHECKPOINT_AUTO_RESOLVE: Bool;
+const ENFORCE_ANSWER_IDEMPOTENCY: Bool;
+
+struct State {
+    state: ProgState,
+    checkpoints_saved: 0..=2,
+    pending_token: 0..=2,
+    answered_token: 0..=2,
+    kills_recorded: 0..=2,
+    checkpoint_wedged_in_waiting: Bool,
+    duplicate_answer_rejected: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            state: Empty,
+            checkpoints_saved: 0,
+            pending_token: 0,
+            answered_token: 0,
+            kills_recorded: 0,
+            checkpoint_wedged_in_waiting: false,
+            duplicate_answer_rejected: false,
+        }
+    }
+
+    action start_program(self) -> State {
+        require self.state == Empty || self.state == Finished || self.state == Failed;
+        Self {
+            ..self,
+            state: Running,
+            checkpoints_saved: 0,
+            pending_token: 0,
+            answered_token: 0,
+            checkpoint_wedged_in_waiting: false,
+            duplicate_answer_rejected: false,
+        }
+    }
+
+    action tool_checkpoint(self) -> State {
+        require self.state == Running && self.checkpoints_saved < 2;
+        if ENFORCE_CHECKPOINT_AUTO_RESOLVE {
+            Self {
+                ..self,
+                state: Running,
+                checkpoints_saved: self.checkpoints_saved + 1,
+            }
+        } else {
+            Self {
+                ..self,
+                state: WaitingAsk,
+                checkpoints_saved: self.checkpoints_saved + 1,
+                checkpoint_wedged_in_waiting: true,
+            }
+        }
+    }
+
+    action tool_ask_pause(self) -> State {
+        require self.state == Running && self.pending_token < 2;
+        let next_tok = self.pending_token + 1;
+        Self {
+            ..self,
+            state: WaitingAsk,
+            pending_token: next_tok,
+        }
+    }
+
+    action answer_ask(self) -> State {
+        require self.state == WaitingAsk && self.pending_token > 0;
+        Self {
+            ..self,
+            state: Running,
+            answered_token: self.pending_token,
+        }
+    }
+
+    action duplicate_answer_retry(self) -> State {
+        require self.state == Running && self.answered_token > 0 && self.answered_token == self.pending_token;
+        if ENFORCE_ANSWER_IDEMPOTENCY {
+            self
+        } else {
+            Self { ..self, duplicate_answer_rejected: true }
+        }
+    }
+
+    action kill_and_recover(self) -> State {
+        require (self.state == Running || self.state == WaitingAsk) && self.kills_recorded < 2;
+        Self {
+            ..self,
+            kills_recorded: self.kills_recorded + 1,
+        }
+    }
+
+    action finish_program(self) -> State {
+        require self.state == Running;
+        Self { ..self, state: Finished }
+    }
+
+    action fail_program(self) -> State {
+        require self.state == Running;
+        Self { ..self, state: Failed }
+    }
+
+    action next(self) -> State {
+        any {
+            self.start_program(),
+            self.tool_checkpoint(),
+            self.tool_ask_pause(),
+            self.answer_ask(),
+            self.duplicate_answer_retry(),
+            self.kill_and_recover(),
+            self.finish_program(),
+            self.fail_program(),
+        }
+    }
+
+    fn checkpoint_never_wedges_in_waiting(self) -> Bool {
+        !self.checkpoint_wedged_in_waiting
+    }
+
+    fn duplicate_answer_is_idempotent(self) -> Bool {
+        !self.duplicate_answer_rejected
+    }
+
+    fn waiting_always_has_pending_token(self) -> Bool {
+        self.state == WaitingAsk ==> self.pending_token > 0
+    }
+}
+
+model amber_enforced {
+    const ENFORCE_CHECKPOINT_AUTO_RESOLVE = true;
+    const ENFORCE_ANSWER_IDEMPOTENCY = true;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::checkpoint_never_wedges_in_waiting,
+        State::duplicate_answer_is_idempotent,
+        State::waiting_always_has_pending_token,
+    ];
+    deadlock = false;
+}
+
+model bug_checkpoint_treated_as_external {
+    ..amber_enforced;
+    const ENFORCE_CHECKPOINT_AUTO_RESOLVE = false;
+    expect = invariant(State::checkpoint_never_wedges_in_waiting);
+}
+
+model bug_non_idempotent_answer_retry {
+    ..amber_enforced;
+    const ENFORCE_ANSWER_IDEMPOTENCY = false;
+    expect = invariant(State::duplicate_answer_is_idempotent);
+}

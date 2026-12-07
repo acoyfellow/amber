@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { Match, Option, Result, Schema } from "effect";
-import { DurableScript, durableObjectStorage, external, type Outcome as AmberOutcome, type Tools } from "../../src";
+import { DurableScript, durableObjectStorage, external, type Outcome as AmberOutcome, type Tools, write } from "../../src";
 import wasm from "../../engine/dq.wasm";
 import {
 	AnswerOutcomeJson,
@@ -31,9 +31,41 @@ const KEEP_STEPS = 60;
 
 const KEEP_OBJECTS = 500;
 
+const CheckpointArgs = Schema.Struct({
+	label: Schema.optional(Schema.String),
+	data: Schema.optional(Schema.Json),
+});
+
+const decodeCheckpointArgs = Schema.decodeUnknownOption(CheckpointArgs);
+
+const CHECKPOINT_TOOL = write(Schema.Unknown, (args, context) => {
+	const parsed = decodeCheckpointArgs(args);
+	const label = Option.flatMap(parsed, (value) => Option.fromNullishOr(value.label));
+	const data = Option.flatMap(parsed, (value) => Option.fromNullishOr(value.data));
+
+	return {
+		saved: Option.getOrElse(label, () => `step-${context.step}`),
+		step: context.step,
+		at: Date.now(),
+		data: Option.getOrNull(data),
+	};
+});
+
 const ANY_TOOL = external(Schema.Unknown);
 
-const anyTool: Tools = new Proxy({}, { get: () => ANY_TOOL });
+const anyTool: Tools = new Proxy(
+	{ checkpoint: CHECKPOINT_TOOL },
+	{ get: (target, prop) => (prop === "checkpoint" ? target.checkpoint : ANY_TOOL) },
+);
+
+const AskArgs = Schema.Struct({
+	question: Schema.optional(Schema.String),
+	text: Schema.optional(Schema.String),
+	why: Schema.optional(Schema.String),
+	options: Schema.optional(Schema.Array(Schema.String)),
+});
+
+const decodeAskArgs = Schema.decodeUnknownOption(Schema.fromJsonString(AskArgs));
 
 const Meta = Schema.Struct({
 	id: ProgramId,
@@ -44,6 +76,8 @@ const Meta = Schema.Struct({
 	kills: Schema.Array(Kill),
 	objects: Schema.Array(Schema.String),
 	baseSha: Schema.String,
+	callbackUrl: Schema.optional(Schema.NullOr(Schema.String)),
+	answeredKeys: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 
 type Meta = typeof Meta.Type;
@@ -62,7 +96,18 @@ const checkJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json))
 
 const META_KEY = "site:meta";
 
-const emptyMeta = (id: ProgramId): Meta => ({ id, outcome: Option.none(), token: null, steps: [], totalSteps: 0, kills: [], objects: [], baseSha: "" });
+const emptyMeta = (id: ProgramId, callbackUrl: string | null = null): Meta => ({
+	id,
+	outcome: Option.none(),
+	token: null,
+	steps: [],
+	totalSteps: 0,
+	kills: [],
+	objects: [],
+	baseSha: "",
+	callbackUrl,
+	answeredKeys: {},
+});
 
 const stateOf = (outcome: Option.Option<Outcome>): string => Option.match(outcome, { onNone: () => "empty", onSome: (current) => current._tag });
 
@@ -168,6 +213,52 @@ export class Program extends DurableObject {
 		});
 	}
 
+	private async notifyCallbackIfWaiting(meta: Meta): Promise<void> {
+		const cbUrl = meta.callbackUrl ?? null;
+
+		if (!cbUrl || meta.token === null) return;
+
+		if (Option.isNone(meta.outcome) || !isWaiting(meta.outcome.value)) return;
+
+		const waiting = meta.outcome.value;
+		const parsed = decodeAskArgs(waiting.call.args);
+
+		const question = Option.match(parsed, {
+			onNone: () => `${waiting.call.name}(${waiting.call.args})`,
+			onSome: (val) => val.question ?? val.text ?? val.why ?? `${waiting.call.name}(${waiting.call.args})`,
+		});
+
+		const options = Option.match(parsed, {
+			onNone: () => null,
+			onSome: (val) => val.options ?? null,
+		});
+
+		const idempotencyKey = `amber:${meta.id}:step:${meta.totalSteps}:token:${meta.token}`;
+
+		const payload = {
+			event: "amber.waiting",
+			programId: meta.id,
+			token: meta.token,
+			idempotencyKey,
+			step: meta.totalSteps,
+			tool: waiting.call.name,
+			question,
+			options,
+			resumeEndpoint: `/api/p/${meta.id}/answer`,
+			resumeMcpTool: "amber_answer",
+		};
+
+		await fetch(cbUrl, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"x-amber-idempotency-key": idempotencyKey,
+			},
+			body: JSON.stringify(payload),
+			signal: AbortSignal.timeout(5000),
+		}).catch(() => undefined);
+	}
+
 	private exclusive<A>(work: () => Promise<A>): Promise<A> {
 		return this.ctx.blockConcurrencyWhile(work);
 	}
@@ -176,17 +267,24 @@ export class Program extends DurableObject {
 		return this.exclusive(async () => encodeSnapshot(await this.snapshotOf(this.load(id))));
 	}
 
-	start(id: ProgramId, source: string): Promise<string> {
+	start(id: ProgramId, source: string, callbackUrl: string | null = null): Promise<string> {
 		return this.exclusive(async () => {
-			const meta = await this.record(emptyMeta(id), "start", Option.none(), () => this.script.run(source));
+			const meta = await this.record(emptyMeta(id, callbackUrl), "start", Option.none(), () => this.script.run(source));
+
+			await this.notifyCallbackIfWaiting(meta);
 
 			return encodeSnapshot(await this.snapshotOf(meta));
 		});
 	}
 
-	answer(id: ProgramId, answer: string): Promise<string> {
+	answer(id: ProgramId, answer: string, idempotencyKey: string | null = null): Promise<string> {
 		return this.exclusive(async () => {
 			const meta = this.load(id);
+			const prevAnswered = meta.answeredKeys ?? {};
+
+			if (idempotencyKey && idempotencyKey in prevAnswered) {
+				return encodeAnswer(Result.succeed(await this.snapshotOf(meta)));
+			}
 
 			if (!Option.exists(meta.outcome, isWaiting) || meta.token === null) return encodeAnswer(Result.fail(new NotWaiting({ state: stateOf(meta.outcome) })));
 
@@ -197,7 +295,20 @@ export class Program extends DurableObject {
 			const token = meta.token;
 			const next = await this.record(meta, "answer", Option.some(answer), () => this.script.answer(token, parsed.value));
 
-			return encodeAnswer(Result.succeed(await this.snapshotOf(next)));
+			const updated = idempotencyKey
+				? this.save({
+						...next,
+						answeredKeys: {
+							...prevAnswered,
+							[idempotencyKey]: token,
+							[token]: token,
+						},
+					})
+				: next;
+
+			await this.notifyCallbackIfWaiting(updated);
+
+			return encodeAnswer(Result.succeed(await this.snapshotOf(updated)));
 		});
 	}
 

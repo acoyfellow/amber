@@ -103,16 +103,20 @@ const rest = async (request: Request, env: Env, rawId: string, action: string | 
 
 	if (action === "start") {
 		const source = decodeSource(await request.text());
+		const cbUrl = request.headers.get("x-amber-callback-url");
 
-		return Option.isNone(source) ? refuse(400, "the program must be 1 to 8000 characters") : json(200, await stub.start(id.value, source.value));
+		return Option.isNone(source)
+			? refuse(400, "the program must be 1 to 8000 characters")
+			: json(200, await stub.start(id.value, source.value, cbUrl && cbUrl.startsWith("http") ? cbUrl : null));
 	}
 
 	if (action === "answer") {
 		const answer = decodeAnswerText(await request.text());
+		const idemKey = request.headers.get("x-amber-idempotency-key");
 
 		if (Option.isNone(answer)) return refuse(400, "the answer must be 1 to 16000 characters of JSON");
 
-		const outcome = await Effect.runPromise(decodeAnswer(await stub.answer(id.value, answer.value)).pipe(Effect.result));
+		const outcome = await Effect.runPromise(decodeAnswer(await stub.answer(id.value, answer.value, idemKey)).pipe(Effect.result));
 
 		return Result.match(outcome, {
 			onFailure: () => refuse(500, "could not read the answer outcome"),

@@ -1,0 +1,2 @@
+% Browser client in site/client/src/ must never import Worker/DO runtime or QuickJS engine internals.
+ref(From, To, "use", File, Line), startsWith(File, "site/client/src/"), forbidden_client_target(Prefix), startsWith(To, Prefix)
