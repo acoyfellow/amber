@@ -396,10 +396,18 @@ export async function handleAmberMcp(request: Request, env: AmberMcpEnv): Promis
 		}
 
 		if (name === "amber_kill") {
-			const raw = await stub.cancel(programId.value);
-			const afterSnap = await Effect.runPromise(decodeSnapshot(raw));
+			const beforeSnap = await Effect.runPromise(decodeSnapshot(await stub.snapshot(programId.value)));
+			const beforeKills = beforeSnap.kills.length;
 
-			if (afterSnap.kills.length > 0) {
+			const cancelRaw = await stub.cancel(programId.value).catch(async () => {
+				await stub.kill(programId.value, true).catch(() => undefined);
+
+				return env.PROGRAM.getByName(programId.value).snapshot(programId.value);
+			});
+
+			const afterSnap = await Effect.runPromise(decodeSnapshot(cancelRaw));
+
+			if (afterSnap.kills.length > beforeKills) {
 				return toolTextResult(
 					id,
 					JSON.stringify(

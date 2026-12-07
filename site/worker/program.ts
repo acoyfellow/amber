@@ -321,7 +321,7 @@ export class Program extends DurableObject {
 		});
 	}
 
-	async cancel(id: ProgramId): Promise<string> {
+	cancel(id: ProgramId): Promise<string> {
 		return this.exclusive(async () => {
 			const meta = this.load(id);
 
@@ -338,12 +338,26 @@ export class Program extends DurableObject {
 		});
 	}
 
-	async kill(id: ProgramId): Promise<void> {
+	async kill(id: ProgramId, terminal = false): Promise<void> {
 		await this.exclusive(async () => {
 			const meta = this.load(id);
 
+			if (terminal) {
+				await this.ctx.storage.deleteAlarm();
+
+				this.save({
+					...meta,
+					outcome: Option.some(Failed.make({ reason: "Killed: cancelled via amber_kill" })),
+					token: null,
+					kills: [...meta.kills, { at: Date.now(), afterStep: meta.totalSteps, object: this.object }],
+				});
+
+				return;
+			}
+
 			this.save({ ...meta, kills: [...meta.kills, { at: Date.now(), afterStep: meta.totalSteps, object: this.object }] });
 		});
+
 		this.ctx.abort("killed on request");
 	}
 
