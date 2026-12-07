@@ -109,6 +109,10 @@ const emptyMeta = (id: ProgramId, callbackUrl: string | null = null): Meta => ({
 	answeredKeys: {},
 });
 
+const isFailed = Schema.is(Failed);
+
+const isKilledOutcome = (outcome: Outcome): boolean => isFailed(outcome) && outcome.reason.startsWith("Killed:");
+
 const stateOf = (outcome: Option.Option<Outcome>): string => Option.match(outcome, { onNone: () => "empty", onSome: (current) => current._tag });
 
 const resultText = (result: Schema.Json): string => (Schema.is(Schema.String)(result) ? result : JSON.stringify(result));
@@ -280,6 +284,11 @@ export class Program extends DurableObject {
 	answer(id: ProgramId, answer: string, idempotencyKey: string | null = null): Promise<string> {
 		return this.exclusive(async () => {
 			const meta = this.load(id);
+
+			if (Option.exists(meta.outcome, isKilledOutcome)) {
+				return encodeAnswer(Result.fail(new NotWaiting({ state: "Killed" })));
+			}
+
 			const prevAnswered = meta.answeredKeys ?? {};
 
 			if (idempotencyKey && idempotencyKey in prevAnswered) {
@@ -309,6 +318,23 @@ export class Program extends DurableObject {
 			await this.notifyCallbackIfWaiting(updated);
 
 			return encodeAnswer(Result.succeed(await this.snapshotOf(updated)));
+		});
+	}
+
+	async cancel(id: ProgramId): Promise<string> {
+		return this.exclusive(async () => {
+			const meta = this.load(id);
+
+			await this.ctx.storage.deleteAlarm();
+
+			const next = this.save({
+				...meta,
+				outcome: Option.some(Failed.make({ reason: "Killed: cancelled via amber_kill" })),
+				token: null,
+				kills: [...meta.kills, { at: Date.now(), afterStep: meta.totalSteps, object: this.object }],
+			});
+
+			return encodeSnapshot(await this.snapshotOf(next));
 		});
 	}
 

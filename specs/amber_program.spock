@@ -1,7 +1,8 @@
-type ProgState = | Empty | Running | WaitingAsk | Finished | Failed
+type ProgState = | Empty | Running | WaitingAsk | WaitingTimer | Finished | Failed | Killed
 
 const ENFORCE_CHECKPOINT_AUTO_RESOLVE: Bool;
 const ENFORCE_ANSWER_IDEMPOTENCY: Bool;
+const ENFORCE_KILLED_IS_TERMINAL: Bool;
 
 struct State {
     state: ProgState,
@@ -9,8 +10,10 @@ struct State {
     pending_token: 0..=2,
     answered_token: 0..=2,
     kills_recorded: 0..=2,
+    has_pending_ask: Bool,
     checkpoint_wedged_in_waiting: Bool,
     duplicate_answer_rejected: Bool,
+    resumed_after_kill: Bool,
 }
 
 impl State {
@@ -21,21 +24,25 @@ impl State {
             pending_token: 0,
             answered_token: 0,
             kills_recorded: 0,
+            has_pending_ask: false,
             checkpoint_wedged_in_waiting: false,
             duplicate_answer_rejected: false,
+            resumed_after_kill: false,
         }
     }
 
     action start_program(self) -> State {
-        require self.state == Empty || self.state == Finished || self.state == Failed;
+        require self.state == Empty || self.state == Finished || self.state == Failed || self.state == Killed;
         Self {
             ..self,
             state: Running,
             checkpoints_saved: 0,
             pending_token: 0,
             answered_token: 0,
+            has_pending_ask: false,
             checkpoint_wedged_in_waiting: false,
             duplicate_answer_rejected: false,
+            resumed_after_kill: false,
         }
     }
 
@@ -52,6 +59,7 @@ impl State {
                 ..self,
                 state: WaitingAsk,
                 checkpoints_saved: self.checkpoints_saved + 1,
+                has_pending_ask: true,
                 checkpoint_wedged_in_waiting: true,
             }
         }
@@ -64,15 +72,34 @@ impl State {
             ..self,
             state: WaitingAsk,
             pending_token: next_tok,
+            has_pending_ask: true,
+        }
+    }
+
+    action tool_wait_timer(self) -> State {
+        require self.state == Running && self.pending_token < 2;
+        let next_tok = self.pending_token + 1;
+        Self {
+            ..self,
+            state: WaitingTimer,
+            pending_token: next_tok,
+            has_pending_ask: false,
         }
     }
 
     action answer_ask(self) -> State {
-        require self.state == WaitingAsk && self.pending_token > 0;
+        require if ENFORCE_KILLED_IS_TERMINAL {
+            (self.state == WaitingAsk || self.state == WaitingTimer) && self.pending_token > 0
+        } else {
+            (self.state == WaitingAsk || self.state == WaitingTimer || self.state == Killed) && self.pending_token > 0
+        };
+        let was_killed = self.state == Killed;
         Self {
             ..self,
             state: Running,
             answered_token: self.pending_token,
+            has_pending_ask: false,
+            resumed_after_kill: self.resumed_after_kill || was_killed,
         }
     }
 
@@ -85,22 +112,33 @@ impl State {
         }
     }
 
-    action kill_and_recover(self) -> State {
-        require (self.state == Running || self.state == WaitingAsk) && self.kills_recorded < 2;
-        Self {
-            ..self,
-            kills_recorded: self.kills_recorded + 1,
+    action kill_program(self) -> State {
+        require (self.state == Running || self.state == WaitingAsk || self.state == WaitingTimer) && self.kills_recorded < 2;
+        if ENFORCE_KILLED_IS_TERMINAL {
+            Self {
+                ..self,
+                state: Killed,
+                pending_token: 0,
+                has_pending_ask: false,
+                kills_recorded: self.kills_recorded + 1,
+            }
+        } else {
+            Self {
+                ..self,
+                state: Killed,
+                kills_recorded: self.kills_recorded + 1,
+            }
         }
     }
 
     action finish_program(self) -> State {
         require self.state == Running;
-        Self { ..self, state: Finished }
+        Self { ..self, state: Finished, has_pending_ask: false }
     }
 
     action fail_program(self) -> State {
         require self.state == Running;
-        Self { ..self, state: Failed }
+        Self { ..self, state: Failed, has_pending_ask: false }
     }
 
     action next(self) -> State {
@@ -108,9 +146,10 @@ impl State {
             self.start_program(),
             self.tool_checkpoint(),
             self.tool_ask_pause(),
+            self.tool_wait_timer(),
             self.answer_ask(),
             self.duplicate_answer_retry(),
-            self.kill_and_recover(),
+            self.kill_program(),
             self.finish_program(),
             self.fail_program(),
         }
@@ -124,20 +163,27 @@ impl State {
         !self.duplicate_answer_rejected
     }
 
-    fn waiting_always_has_pending_token(self) -> Bool {
-        self.state == WaitingAsk ==> self.pending_token > 0
+    fn killed_is_terminal_and_clears_pending_ask(self) -> Bool {
+        !self.resumed_after_kill
+            && (self.state == Killed ==> (!self.has_pending_ask && self.pending_token == 0))
+    }
+
+    fn timer_wait_never_exposes_pending_ask(self) -> Bool {
+        self.state == WaitingTimer ==> !self.has_pending_ask
     }
 }
 
 model amber_enforced {
     const ENFORCE_CHECKPOINT_AUTO_RESOLVE = true;
     const ENFORCE_ANSWER_IDEMPOTENCY = true;
+    const ENFORCE_KILLED_IS_TERMINAL = true;
     init = State::init;
     next = State::next;
     invariants = [
         State::checkpoint_never_wedges_in_waiting,
         State::duplicate_answer_is_idempotent,
-        State::waiting_always_has_pending_token,
+        State::killed_is_terminal_and_clears_pending_ask,
+        State::timer_wait_never_exposes_pending_ask,
     ];
     deadlock = false;
 }
@@ -152,4 +198,10 @@ model bug_non_idempotent_answer_retry {
     ..amber_enforced;
     const ENFORCE_ANSWER_IDEMPOTENCY = false;
     expect = invariant(State::duplicate_answer_is_idempotent);
+}
+
+model bug_killed_can_still_be_resumed {
+    ..amber_enforced;
+    const ENFORCE_KILLED_IS_TERMINAL = false;
+    expect = invariant(State::killed_is_terminal_and_clears_pending_ask);
 }

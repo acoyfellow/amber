@@ -1,5 +1,5 @@
-import { Effect, Option, Result, Schema } from "effect";
-import { AnswerOutcomeJson, AnswerText, isWaiting, ProgramId, type Snapshot, SnapshotJson, Source } from "../shared/protocol";
+import { Effect, Match, Option, Result, Schema } from "effect";
+import { AnswerOutcomeJson, AnswerText, Failed, isWaiting, ProgramId, type Snapshot, SnapshotJson, Source } from "../shared/protocol";
 import type { Program } from "./program";
 
 export interface AmberMcpEnv {
@@ -69,10 +69,15 @@ const RpcEnvelope = Schema.Struct({
 
 const decodeRpc = Schema.decodeUnknownOption(Schema.fromJsonString(RpcEnvelope));
 
+const isTimerWaitCall = (name: string): boolean => name === "wait" || name === "sleep";
+
 export function extractPendingAsk(snap: Snapshot): PendingAskContract | null {
 	if (Option.isNone(snap.outcome) || !isWaiting(snap.outcome.value)) return null;
 
 	const waiting = snap.outcome.value;
+
+	if (isTimerWaitCall(waiting.call.name)) return null;
+
 	const parsedAsk = decodeAskArgs(waiting.call.args);
 	const rawArgs = Option.getOrElse(decodeJson(waiting.call.args), () => waiting.call.args);
 
@@ -113,14 +118,31 @@ export function extractPendingAsk(snap: Snapshot): PendingAskContract | null {
 	};
 }
 
+const isFailed = Schema.is(Failed);
+
+const toWireOutcome = (outcome: Snapshot["outcome"]) =>
+	Option.match(outcome, {
+		onNone: () => null,
+		onSome: (val) =>
+			Match.value(val).pipe(
+				Match.tag("Failed", (failed) =>
+					failed.reason.startsWith("Killed:") ? { _tag: "Killed" as const, reason: failed.reason } : failed,
+				),
+				Match.orElse((other) => other),
+			),
+	});
+
+const isKilledSnapshot = (snap: Snapshot): boolean =>
+	Option.exists(snap.outcome, (val) => isFailed(val) && val.reason.startsWith("Killed:"));
+
 const enrichSnapshot = (snap: Snapshot): string => {
-	const flatOutcome = Option.getOrNull(snap.outcome);
+	const wireOutcome = toWireOutcome(snap.outcome);
 
 	return JSON.stringify(
 		{
 			id: snap.id,
-			outcome: flatOutcome,
-			pendingAsk: extractPendingAsk(snap),
+			outcome: wireOutcome,
+			pendingAsk: isKilledSnapshot(snap) ? null : extractPendingAsk(snap),
 			steps: snap.steps,
 			totalSteps: snap.totalSteps,
 			kills: snap.kills,
@@ -374,15 +396,10 @@ export async function handleAmberMcp(request: Request, env: AmberMcpEnv): Promis
 		}
 
 		if (name === "amber_kill") {
-			const beforeSnap = await Effect.runPromise(decodeSnapshot(await stub.snapshot(programId.value)));
-			const beforeKills = beforeSnap.kills.length;
+			const raw = await stub.cancel(programId.value);
+			const afterSnap = await Effect.runPromise(decodeSnapshot(raw));
 
-			await stub.kill(programId.value).catch(() => undefined);
-
-			const freshStub = env.PROGRAM.getByName(programId.value);
-			const afterSnap = await Effect.runPromise(decodeSnapshot(await freshStub.snapshot(programId.value)));
-
-			if (afterSnap.kills.length > beforeKills) {
+			if (afterSnap.kills.length > 0) {
 				return toolTextResult(
 					id,
 					JSON.stringify(
@@ -391,7 +408,8 @@ export async function handleAmberMcp(request: Request, env: AmberMcpEnv): Promis
 							id: programId.value,
 							killed: true,
 							killsCount: afterSnap.kills.length,
-							pendingAsk: extractPendingAsk(afterSnap),
+							outcome: toWireOutcome(afterSnap.outcome),
+							pendingAsk: null,
 						},
 						null,
 						2,

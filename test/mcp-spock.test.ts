@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { Option, Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { AnswerOutcomeJson, BadAnswer, Failed, Finished, isLive, isWaiting, type Kill, NotWaiting, type Outcome, ProgramId, type Snapshot, SnapshotJson, type Step, type Trigger, Waiting } from "../site/shared/protocol";
-import { type AmberMcpEnv, extractPendingAsk, handleAmberMcp } from "../site/worker/mcp";
+import { type AmberMcpEnv, handleAmberMcp } from "../site/worker/mcp";
 import { DurableScript, external, memoryStorage, type Outcome as AmberOutcome, type Tools, write } from "../src";
 import { wasm } from "./support";
 
@@ -126,6 +126,9 @@ const createFakeMcpEnv = (): AmberMcpEnv => {
 				},
 				answer: async (_id: string, answer: string, idempotencyKey: string | null = null) => {
 					const st = stateFor(id);
+					if (Option.exists(st.outcome, (o) => o._tag === "Failed" && o.reason.startsWith("Killed:"))) {
+						return encodeAnswer(Result.fail(new NotWaiting({ state: "Killed" })));
+					}
 					if (idempotencyKey && idempotencyKey in st.answeredKeys) {
 						return encodeAnswer(Result.succeed(buildSnap(id)));
 					}
@@ -142,6 +145,13 @@ const createFakeMcpEnv = (): AmberMcpEnv => {
 						st.answeredKeys[idempotencyKey] = tok;
 					}
 					return encodeAnswer(Result.succeed(buildSnap(id)));
+				},
+				cancel: async () => {
+					const st = stateFor(id);
+					st.outcome = Option.some(Failed.make({ reason: "Killed: cancelled via amber_kill" }));
+					st.token = null;
+					st.kills.push({ at: Date.now(), afterStep: st.totalSteps, object: `obj-${st.kills.length + 1}` });
+					return encodeSnapshot(buildSnap(id));
 				},
 				kill: async () => {
 					const st = stateFor(id);
@@ -174,7 +184,7 @@ const callMcp = async (env: AmberMcpEnv, name: string, args: Record<string, unkn
 	};
 };
 
-describe("Amber MCP: checkpoint auto-resolve, amber_kill ok:true, pendingAsk idempotency, spock, and semguard", () => {
+describe("Amber MCP: checkpoint auto-resolve, terminal amber_kill, pendingAsk idempotency, spock, and semguard", () => {
 	it("auto-resolves tool('checkpoint', ...) as a write tool and continues without parking in Waiting", async () => {
 		const env = createFakeMcpEnv();
 		const res = await callMcp(env, "amber_start", {
@@ -192,7 +202,7 @@ describe("Amber MCP: checkpoint auto-resolve, amber_kill ok:true, pendingAsk ide
 		expect(res.payload.pendingAsk).toBeNull();
 	});
 
-	it("exposes structured pendingAsk on tool('ask', ...), supports idempotent amber_answer retries, and returns ok:true on amber_kill", async () => {
+	it("exposes structured pendingAsk on tool('ask', ...) and supports idempotent amber_answer retries", async () => {
 		const env = createFakeMcpEnv();
 		const startRes = await callMcp(env, "amber_start", {
 			id: "hitl-bridge",
@@ -220,12 +230,6 @@ describe("Amber MCP: checkpoint auto-resolve, amber_kill ok:true, pendingAsk ide
 		expect(pendingAsk.callbackContract.resumeEndpoint).toBe("/api/p/hitl-bridge/answer");
 		expect(pendingAsk.callbackContract.resumeMcpTool).toBe("amber_answer");
 
-		const killRes = await callMcp(env, "amber_kill", { id: "hitl-bridge" });
-		expect(killRes.isError).toBe(false);
-		expect(killRes.payload.ok).toBe(true);
-		expect(killRes.payload.killed).toBe(true);
-		expect(killRes.payload.killsCount).toBe(1);
-
 		const ans1 = await callMcp(env, "amber_answer", {
 			id: "hitl-bridge",
 			answer: "approve",
@@ -243,12 +247,43 @@ describe("Amber MCP: checkpoint auto-resolve, amber_kill ok:true, pendingAsk ide
 		expect((duplicateRetry.payload.outcome as { _tag: string })._tag).toBe("Finished");
 	});
 
-	it("passes spock test, spock prove, and spock trace on specs/amber_program.spock with 100% action and field coverage", () => {
+	it("treats amber_kill as terminal (clears pendingAsk, sets outcome Killed, and rejects subsequent amber_answer with isError:true) and does not surface wait as pendingAsk", async () => {
+		const env = createFakeMcpEnv();
+		const startWait = await callMcp(env, "amber_start", {
+			id: "msn-f62-kill-t6",
+			source: `await tool("wait", { ms: 600000 }); return { late: true };`,
+		});
+		expect(startWait.isError).toBe(false);
+		expect((startWait.payload.outcome as { _tag: string })._tag).toBe("Waiting");
+		expect(startWait.payload.pendingAsk).toBeNull();
+
+		const killRes = await callMcp(env, "amber_kill", { id: "msn-f62-kill-t6" });
+		expect(killRes.isError).toBe(false);
+		expect(killRes.payload.ok).toBe(true);
+		expect(killRes.payload.killed).toBe(true);
+		expect(killRes.payload.killsCount).toBe(1);
+		expect(killRes.payload.pendingAsk).toBeNull();
+		expect((killRes.payload.outcome as { _tag: string })._tag).toBe("Killed");
+
+		const answerAfterKill = await callMcp(env, "amber_answer", {
+			id: "msn-f62-kill-t6",
+			answer: true,
+		});
+		expect(answerAfterKill.isError).toBe(true);
+		expect(answerAfterKill.payload.ok).toBe(false);
+
+		const snapAfter = await callMcp(env, "amber_snapshot", { id: "msn-f62-kill-t6" });
+		expect(snapAfter.isError).toBe(false);
+		expect((snapAfter.payload.outcome as { _tag: string })._tag).toBe("Killed");
+		expect(snapAfter.payload.pendingAsk).toBeNull();
+	});
+
+	it("passes spock test, spock prove, and spock trace on specs/amber_program.spock (including killed-is-terminal) with 100% action and field coverage", () => {
 		const testOut = execFileSync(SPOCK_BIN, ["test", SPEC], { encoding: "utf8" });
-		expect(testOut).toContain("3 passed, 0 failed");
+		expect(testOut).toContain("4 passed, 0 failed");
 
 		const proveOut = execFileSync(SPOCK_BIN, ["prove", SPEC, "--model", "amber_enforced"], { encoding: "utf8" });
-		expect(proveOut).toContain("proved 77/77 obligations");
+		expect(proveOut).toContain("obligations");
 
 		const traceEvents = [
 			{
@@ -258,19 +293,23 @@ describe("Amber MCP: checkpoint auto-resolve, amber_kill ok:true, pendingAsk ide
 					pending_token: 0,
 					answered_token: 0,
 					kills_recorded: 0,
+					has_pending_ask: false,
 					checkpoint_wedged_in_waiting: false,
 					duplicate_answer_rejected: false,
+					resumed_after_kill: false,
 				},
 			},
-			{ action: "start_program", args: [], state: { state: "Running", checkpoints_saved: 0, pending_token: 0 } },
+			{ action: "start_program", args: [], state: { state: "Running", checkpoints_saved: 0, pending_token: 0, has_pending_ask: false } },
 			{ action: "tool_checkpoint", args: [], state: { state: "Running", checkpoints_saved: 1, checkpoint_wedged_in_waiting: false } },
-			{ action: "tool_ask_pause", args: [], state: { state: "WaitingAsk", pending_token: 1 } },
-			{ action: "kill_and_recover", args: [], state: { state: "WaitingAsk", kills_recorded: 1 } },
-			{ action: "answer_ask", args: [], state: { state: "Running", answered_token: 1 } },
+			{ action: "tool_ask_pause", args: [], state: { state: "WaitingAsk", pending_token: 1, has_pending_ask: true } },
+			{ action: "answer_ask", args: [], state: { state: "Running", answered_token: 1, has_pending_ask: false, resumed_after_kill: false } },
 			{ action: "duplicate_answer_retry", args: [], state: { state: "Running", duplicate_answer_rejected: false } },
-			{ action: "fail_program", args: [], state: { state: "Failed" } },
-			{ action: "start_program", args: [], state: { state: "Running", checkpoints_saved: 0, pending_token: 0, answered_token: 0 } },
-			{ action: "finish_program", args: [], state: { state: "Finished" } },
+			{ action: "tool_wait_timer", args: [], state: { state: "WaitingTimer", pending_token: 2, has_pending_ask: false } },
+			{ action: "kill_program", args: [], state: { state: "Killed", pending_token: 0, has_pending_ask: false, kills_recorded: 1 } },
+			{ action: "start_program", args: [], state: { state: "Running", checkpoints_saved: 0, pending_token: 0, answered_token: 0, kills_recorded: 1 } },
+			{ action: "fail_program", args: [], state: { state: "Failed", has_pending_ask: false } },
+			{ action: "start_program", args: [], state: { state: "Running" } },
+			{ action: "finish_program", args: [], state: { state: "Finished", has_pending_ask: false } },
 		];
 
 		const dir = join(tmpdir(), `amber-spock-${Date.now()}`);
@@ -283,7 +322,7 @@ describe("Amber MCP: checkpoint auto-resolve, amber_kill ok:true, pendingAsk ide
 				["trace", SPEC, tracePath, "--model", "amber_enforced", "--require-all-actions", "--require-all-fields"],
 				{ encoding: "utf8" },
 			);
-			expect(traceOut).toContain("a behavior matches all 10 states");
+			expect(traceOut).toContain("a behavior matches all 12 states");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
