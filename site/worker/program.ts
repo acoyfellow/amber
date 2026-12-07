@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { Match, Option, Result, Schema } from "effect";
 import { DurableScript, durableObjectStorage, external, type Outcome as AmberOutcome, type Tools, write } from "../../src";
 import wasm from "../../engine/dq.wasm";
+import { buildAskIdempotencyKey, isTimerWaitCall, validateCallbackUrl } from "../shared/callback";
 import {
 	AnswerOutcomeJson,
 	BadAnswer,
@@ -30,6 +31,8 @@ export const SLICE_GAP_MS = 120;
 const KEEP_STEPS = 60;
 
 const KEEP_OBJECTS = 500;
+
+const KEEP_NOTIFIED_KEYS = 100;
 
 const CheckpointArgs = Schema.Struct({
 	label: Schema.optional(Schema.String),
@@ -78,6 +81,7 @@ const Meta = Schema.Struct({
 	baseSha: Schema.String,
 	callbackUrl: Schema.optional(Schema.NullOr(Schema.String)),
 	answeredKeys: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+	notifiedKeys: Schema.optional(Schema.Array(Schema.String)),
 });
 
 type Meta = typeof Meta.Type;
@@ -107,6 +111,7 @@ const emptyMeta = (id: ProgramId, callbackUrl: string | null = null): Meta => ({
 	baseSha: "",
 	callbackUrl,
 	answeredKeys: {},
+	notifiedKeys: [],
 });
 
 const isFailed = Schema.is(Failed);
@@ -217,14 +222,31 @@ export class Program extends DurableObject {
 		});
 	}
 
-	private async notifyCallbackIfWaiting(meta: Meta): Promise<void> {
+	private async notifyCallbackIfWaiting(meta: Meta): Promise<Meta> {
 		const cbUrl = meta.callbackUrl ?? null;
 
-		if (!cbUrl || meta.token === null) return;
+		if (!cbUrl || meta.token === null) return meta;
 
-		if (Option.isNone(meta.outcome) || !isWaiting(meta.outcome.value)) return;
+		if (Option.isNone(meta.outcome) || !isWaiting(meta.outcome.value)) return meta;
 
 		const waiting = meta.outcome.value;
+
+		if (isTimerWaitCall(waiting.call.name)) return meta;
+
+		const checkedUrl = validateCallbackUrl(cbUrl);
+
+		if (Result.isFailure(checkedUrl)) return meta;
+
+		const idempotencyKey = buildAskIdempotencyKey(meta.id, meta.totalSteps, waiting.call.name);
+		const alreadyNotified = meta.notifiedKeys ?? [];
+
+		if (alreadyNotified.includes(idempotencyKey)) return meta;
+
+		const marked = this.save({
+			...meta,
+			notifiedKeys: [...alreadyNotified, idempotencyKey].slice(-KEEP_NOTIFIED_KEYS),
+		});
+
 		const parsed = decodeAskArgs(waiting.call.args);
 
 		const question = Option.match(parsed, {
@@ -237,30 +259,31 @@ export class Program extends DurableObject {
 			onSome: (val) => val.options ?? null,
 		});
 
-		const idempotencyKey = `amber:${meta.id}:step:${meta.totalSteps}:token:${meta.token}`;
-
 		const payload = {
 			event: "amber.waiting",
-			programId: meta.id,
-			token: meta.token,
+			programId: marked.id,
+			token: marked.token,
 			idempotencyKey,
-			step: meta.totalSteps,
+			step: marked.totalSteps,
 			tool: waiting.call.name,
 			question,
 			options,
-			resumeEndpoint: `/api/p/${meta.id}/answer`,
+			resumeEndpoint: `/api/p/${marked.id}/answer`,
 			resumeMcpTool: "amber_answer",
 		};
 
-		await fetch(cbUrl, {
+		await fetch(checkedUrl.success, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
+				"x-amber-event": "amber.waiting",
 				"x-amber-idempotency-key": idempotencyKey,
 			},
 			body: JSON.stringify(payload),
 			signal: AbortSignal.timeout(5000),
 		}).catch(() => undefined);
+
+		return marked;
 	}
 
 	private exclusive<A>(work: () => Promise<A>): Promise<A> {
@@ -273,11 +296,27 @@ export class Program extends DurableObject {
 
 	start(id: ProgramId, source: string, callbackUrl: string | null = null): Promise<string> {
 		return this.exclusive(async () => {
-			const meta = await this.record(emptyMeta(id, callbackUrl), "start", Option.none(), () => this.script.run(source));
+			let safeCallbackUrl: string | null = null;
 
-			await this.notifyCallbackIfWaiting(meta);
+			if (callbackUrl !== null && callbackUrl.trim().length > 0) {
+				const checked = validateCallbackUrl(callbackUrl);
 
-			return encodeSnapshot(await this.snapshotOf(meta));
+				if (Result.isFailure(checked)) {
+					const failed = this.save({
+						...emptyMeta(id),
+						outcome: Option.some(Failed.make({ reason: checked.failure })),
+					});
+
+					return encodeSnapshot(await this.snapshotOf(failed));
+				}
+
+				safeCallbackUrl = checked.success;
+			}
+
+			const meta = await this.record(emptyMeta(id, safeCallbackUrl), "start", Option.none(), () => this.script.run(source));
+			const notified = await this.notifyCallbackIfWaiting(meta);
+
+			return encodeSnapshot(await this.snapshotOf(notified));
 		});
 	}
 
@@ -315,9 +354,9 @@ export class Program extends DurableObject {
 					})
 				: next;
 
-			await this.notifyCallbackIfWaiting(updated);
+			const notified = await this.notifyCallbackIfWaiting(updated);
 
-			return encodeAnswer(Result.succeed(await this.snapshotOf(updated)));
+			return encodeAnswer(Result.succeed(await this.snapshotOf(notified)));
 		});
 	}
 
@@ -369,8 +408,13 @@ export class Program extends DurableObject {
 		const meta = stored.value;
 
 		await this.exclusive(async () => {
-			if (Option.exists(meta.outcome, isRunning)) await this.record(meta, "alarm", Option.none(), () => this.script.alarm());
-			else await this.script.alarm().catch(() => undefined);
+			if (Option.exists(meta.outcome, isRunning)) {
+				const next = await this.record(meta, "alarm", Option.none(), () => this.script.alarm());
+
+				await this.notifyCallbackIfWaiting(next);
+			} else {
+				await this.script.alarm().catch(() => undefined);
+			}
 		});
 	}
 }

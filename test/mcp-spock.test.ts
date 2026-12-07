@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Option, Result, Schema } from "effect";
 import { describe, expect, it } from "vitest";
+import { buildAskIdempotencyKey, isTimerWaitCall, validateCallbackUrl } from "../site/shared/callback";
 import { AnswerOutcomeJson, BadAnswer, Failed, Finished, isLive, isWaiting, type Kill, NotWaiting, type Outcome, ProgramId, type Snapshot, SnapshotJson, type Step, type Trigger, Waiting } from "../site/shared/protocol";
 import { type AmberMcpEnv, handleAmberMcp } from "../site/worker/mcp";
 import { DurableScript, external, memoryStorage, type Outcome as AmberOutcome, type Tools, write } from "../src";
@@ -278,14 +279,51 @@ describe("Amber MCP: checkpoint auto-resolve, terminal amber_kill, pendingAsk id
 		expect(snapAfter.payload.pendingAsk).toBeNull();
 	});
 
-	it("passes spock test, spock prove, and spock trace on specs/amber_program.spock (including killed-is-terminal) with 100% action and field coverage", () => {
+	it("rejects SSRF, private IP, credentialed, and non-HTTPS callbackUrl values while allowing public HTTPS and local dev", async () => {
+		expect(Result.isSuccess(validateCallbackUrl("https://my-ax.example/webhooks/amber"))).toBe(true);
+		expect(Result.isSuccess(validateCallbackUrl("http://127.0.0.1:8787/hook"))).toBe(true);
+		expect(Result.isSuccess(validateCallbackUrl("http://localhost:8787/hook"))).toBe(true);
+
+		const badUrls = [
+			"http://169.254.169.254/latest/meta-data/",
+			"http://10.0.0.1/internal",
+			"https://192.168.1.5/hook",
+			"https://user:pass@my-ax.example/hook",
+			"https://service.internal/hook",
+			"https://box.local/hook",
+			"http://my-ax.example/hook",
+			"ftp://my-ax.example/hook",
+			"not-a-url",
+		];
+		for (const url of badUrls) {
+			expect(Result.isFailure(validateCallbackUrl(url)), url).toBe(true);
+		}
+
+		expect(isTimerWaitCall("wait")).toBe(true);
+		expect(isTimerWaitCall("sleep")).toBe(true);
+		expect(isTimerWaitCall("ask")).toBe(false);
+		expect(buildAskIdempotencyKey("demo", 2, "ask")).toBe("amber:demo:step:2:ask");
+
+		const env = createFakeMcpEnv();
+		const rejected = await callMcp(env, "amber_start", {
+			id: "ssrf-guard",
+			source: `return { ok: true };`,
+			callbackUrl: "http://169.254.169.254/latest/meta-data/",
+		});
+		expect(rejected.isError).toBe(true);
+		expect(rejected.payload.ok).toBe(false);
+	});
+
+	it("passes spock test, spock prove, and real-execution spock trace on specs/amber_program.spock with 100% action and field coverage", async () => {
 		const testOut = execFileSync(SPOCK_BIN, ["test", SPEC], { encoding: "utf8" });
 		expect(testOut).toContain("4 passed, 0 failed");
 
 		const proveOut = execFileSync(SPOCK_BIN, ["prove", SPEC, "--model", "amber_enforced"], { encoding: "utf8" });
 		expect(proveOut).toContain("obligations");
 
-		const traceEvents = [
+		const env = createFakeMcpEnv();
+		const progId = "spock-live-trace";
+		const traceEvents: Array<{ action?: string; args?: unknown[]; state: Record<string, unknown> }> = [
 			{
 				state: {
 					state: "Empty",
@@ -299,18 +337,119 @@ describe("Amber MCP: checkpoint auto-resolve, terminal amber_kill, pendingAsk id
 					resumed_after_kill: false,
 				},
 			},
-			{ action: "start_program", args: [], state: { state: "Running", checkpoints_saved: 0, pending_token: 0, has_pending_ask: false } },
-			{ action: "tool_checkpoint", args: [], state: { state: "Running", checkpoints_saved: 1, checkpoint_wedged_in_waiting: false } },
-			{ action: "tool_ask_pause", args: [], state: { state: "WaitingAsk", pending_token: 1, has_pending_ask: true } },
-			{ action: "answer_ask", args: [], state: { state: "Running", answered_token: 1, has_pending_ask: false, resumed_after_kill: false } },
-			{ action: "duplicate_answer_retry", args: [], state: { state: "Running", duplicate_answer_rejected: false } },
-			{ action: "tool_wait_timer", args: [], state: { state: "WaitingTimer", pending_token: 2, has_pending_ask: false } },
-			{ action: "kill_program", args: [], state: { state: "Killed", pending_token: 0, has_pending_ask: false, kills_recorded: 1 } },
-			{ action: "start_program", args: [], state: { state: "Running", checkpoints_saved: 0, pending_token: 0, answered_token: 0, kills_recorded: 1 } },
-			{ action: "fail_program", args: [], state: { state: "Failed", has_pending_ask: false } },
-			{ action: "start_program", args: [], state: { state: "Running" } },
-			{ action: "finish_program", args: [], state: { state: "Finished", has_pending_ask: false } },
 		];
+
+		const startAsk = await callMcp(env, "amber_start", {
+			id: progId,
+			source: `
+				await tool("checkpoint", { label: "c1" });
+				const ok = await tool("ask", { question: "continue?" });
+				await tool("wait", { ms: 60000 });
+				return { ok };
+			`,
+		});
+		expect(startAsk.isError).toBe(false);
+		const askOutcome = startAsk.payload.outcome as { _tag: string; call?: { name: string } };
+		const askPending = startAsk.payload.pendingAsk as { idempotencyKey: string } | null;
+		expect(askOutcome._tag).toBe("Waiting");
+		expect(askOutcome.call?.name).toBe("ask");
+		expect(askPending).not.toBeNull();
+		traceEvents.push({
+			action: "start_program",
+			args: [],
+			state: { state: "Running", checkpoints_saved: 0, pending_token: 0, has_pending_ask: false },
+		});
+		traceEvents.push({
+			action: "tool_checkpoint",
+			args: [],
+			state: { state: "Running", checkpoints_saved: 1, checkpoint_wedged_in_waiting: askOutcome.call?.name === "checkpoint" },
+		});
+		traceEvents.push({
+			action: "tool_ask_pause",
+			args: [],
+			state: { state: "WaitingAsk", pending_token: 1, has_pending_ask: askPending !== null },
+		});
+
+		const ansRes = await callMcp(env, "amber_answer", {
+			id: progId,
+			answer: true,
+			idempotencyKey: askPending!.idempotencyKey,
+		});
+		expect(ansRes.isError).toBe(false);
+		const waitOutcome = ansRes.payload.outcome as { _tag: string; call?: { name: string } };
+		expect(waitOutcome._tag).toBe("Waiting");
+		expect(waitOutcome.call?.name).toBe("wait");
+		expect(ansRes.payload.pendingAsk).toBeNull();
+		traceEvents.push({
+			action: "answer_ask",
+			args: [],
+			state: { state: "Running", answered_token: 1, has_pending_ask: false, resumed_after_kill: false },
+		});
+
+		const dupRes = await callMcp(env, "amber_answer", {
+			id: progId,
+			answer: true,
+			idempotencyKey: askPending!.idempotencyKey,
+		});
+		expect(dupRes.isError).toBe(false);
+		traceEvents.push({
+			action: "duplicate_answer_retry",
+			args: [],
+			state: { state: "Running", duplicate_answer_rejected: dupRes.isError },
+		});
+		traceEvents.push({
+			action: "tool_wait_timer",
+			args: [],
+			state: { state: "WaitingTimer", pending_token: 2, has_pending_ask: ansRes.payload.pendingAsk !== null },
+		});
+
+		const killRes = await callMcp(env, "amber_kill", { id: progId });
+		expect(killRes.isError).toBe(false);
+		expect(killRes.payload.ok).toBe(true);
+		expect((killRes.payload.outcome as { _tag: string })._tag).toBe("Killed");
+		expect(killRes.payload.pendingAsk).toBeNull();
+		traceEvents.push({
+			action: "kill_program",
+			args: [],
+			state: {
+				state: "Killed",
+				pending_token: 0,
+				has_pending_ask: killRes.payload.pendingAsk !== null,
+				kills_recorded: killRes.payload.killsCount,
+			},
+		});
+
+		const failRun = await callMcp(env, "amber_start", {
+			id: progId,
+			source: `const broken = ;`,
+		});
+		expect((failRun.payload.outcome as { _tag: string })._tag).toBe("Failed");
+		traceEvents.push({
+			action: "start_program",
+			args: [],
+			state: { state: "Running", checkpoints_saved: 0, pending_token: 0, answered_token: 0, kills_recorded: killRes.payload.killsCount },
+		});
+		traceEvents.push({
+			action: "fail_program",
+			args: [],
+			state: { state: "Failed", has_pending_ask: failRun.payload.pendingAsk !== null },
+		});
+
+		const finishRun = await callMcp(env, "amber_start", {
+			id: progId,
+			source: `return { done: true };`,
+		});
+		expect((finishRun.payload.outcome as { _tag: string })._tag).toBe("Finished");
+		traceEvents.push({
+			action: "start_program",
+			args: [],
+			state: { state: "Running" },
+		});
+		traceEvents.push({
+			action: "finish_program",
+			args: [],
+			state: { state: "Finished", has_pending_ask: finishRun.payload.pendingAsk !== null },
+		});
 
 		const dir = join(tmpdir(), `amber-spock-${Date.now()}`);
 		mkdirSync(dir, { recursive: true });

@@ -1,4 +1,5 @@
 import { Effect, Match, Option, Result, Schema } from "effect";
+import { buildAskIdempotencyKey, isTimerWaitCall, validateCallbackUrl } from "../shared/callback";
 import { AnswerOutcomeJson, AnswerText, Failed, isWaiting, ProgramId, type Snapshot, SnapshotJson, Source } from "../shared/protocol";
 import type { Program } from "./program";
 
@@ -44,8 +45,6 @@ const decodeSource = Schema.decodeUnknownOption(Source);
 
 const decodeAnswerText = Schema.decodeUnknownOption(AnswerText);
 
-const decodeCallbackUrl = Schema.decodeUnknownOption(Schema.String.check(Schema.isPattern(/^https?:\/\/.+/)));
-
 const decodeOptionalText = Schema.decodeUnknownOption(Schema.String.check(Schema.isMinLength(1)));
 
 const RpcParams = Schema.Struct({
@@ -69,8 +68,6 @@ const RpcEnvelope = Schema.Struct({
 
 const decodeRpc = Schema.decodeUnknownOption(Schema.fromJsonString(RpcEnvelope));
 
-const isTimerWaitCall = (name: string): boolean => name === "wait" || name === "sleep";
-
 export function extractPendingAsk(snap: Snapshot): PendingAskContract | null {
 	if (Option.isNone(snap.outcome) || !isWaiting(snap.outcome.value)) return null;
 
@@ -91,7 +88,7 @@ export function extractPendingAsk(snap: Snapshot): PendingAskContract | null {
 		onSome: (val) => val.options ?? null,
 	});
 
-	const idempotencyKey = `amber:${snap.id}:step:${snap.totalSteps}:${waiting.call.name}`;
+	const idempotencyKey = buildAskIdempotencyKey(snap.id, snap.totalSteps, waiting.call.name);
 
 	return {
 		idempotencyKey,
@@ -359,7 +356,18 @@ export async function handleAmberMcp(request: Request, env: AmberMcpEnv): Promis
 				return toolTextResult(id, JSON.stringify({ ok: false, error: "source must be 1 to 8000 characters" }, null, 2), true);
 			}
 
-			const cbUrl = Option.getOrNull(decodeCallbackUrl(args.callbackUrl));
+			let cbUrl: string | null = null;
+
+			if (args.callbackUrl !== undefined && args.callbackUrl.trim().length > 0) {
+				const checked = validateCallbackUrl(args.callbackUrl);
+
+				if (Result.isFailure(checked)) {
+					return toolTextResult(id, JSON.stringify({ ok: false, error: checked.failure }, null, 2), true);
+				}
+
+				cbUrl = checked.success;
+			}
+
 			const raw = await stub.start(programId.value, source.value, cbUrl);
 			const parsed = await Effect.runPromise(decodeSnapshot(raw));
 

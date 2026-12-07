@@ -1,6 +1,7 @@
 import { Effect, Layer, Option, Result, Schema } from "effect";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
+import { validateCallbackUrl } from "../shared/callback";
 import { AnswerOutcomeJson, AnswerText, ProgramId, ProgramRpcs, ProgramUnavailable, RPC_PATH, SnapshotJson, Source } from "../shared/protocol";
 import { BENCH_PATH, BenchResultJson, BenchRunJson, BenchSystem } from "../shared/bench";
 import { CodemodeResultJson, CodemodeRunJson } from "../shared/codemode";
@@ -103,11 +104,22 @@ const rest = async (request: Request, env: Env, rawId: string, action: string | 
 
 	if (action === "start") {
 		const source = decodeSource(await request.text());
-		const cbUrl = request.headers.get("x-amber-callback-url");
 
-		return Option.isNone(source)
-			? refuse(400, "the program must be 1 to 8000 characters")
-			: json(200, await stub.start(id.value, source.value, cbUrl && cbUrl.startsWith("http") ? cbUrl : null));
+		if (Option.isNone(source)) return refuse(400, "the program must be 1 to 8000 characters");
+
+		const rawCbUrl = request.headers.get("x-amber-callback-url");
+
+		let cbUrl: string | null = null;
+
+		if (rawCbUrl !== null && rawCbUrl.trim().length > 0) {
+			const checked = validateCallbackUrl(rawCbUrl);
+
+			if (Result.isFailure(checked)) return refuse(400, checked.failure);
+
+			cbUrl = checked.success;
+		}
+
+		return json(200, await stub.start(id.value, source.value, cbUrl));
 	}
 
 	if (action === "answer") {
