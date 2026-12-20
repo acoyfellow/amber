@@ -2,6 +2,7 @@ import { Effect, Option, Result, Schema } from "effect";
 import { Engine, type Ran, sha256 } from "./engine";
 import { prepareSource } from "./completion";
 import { PRELUDE, reseeded, thrown, value } from "./prelude";
+import type { Preflight } from "./preflight";
 import type { ScriptStorage } from "./storage";
 import type { Tool, ToolContext, Tools } from "./tools";
 
@@ -180,6 +181,8 @@ export type ScriptOptions = {
 	readonly crash?: (point: CrashPoint, step: number) => void;
 	readonly gate?: Gate;
 	readonly log?: (line: string) => void;
+	/** Optional static check run in run() before any state is written; see typecheckPreflight in "@acoyfellow/amber/preflight". */
+	readonly preflight?: Preflight;
 };
 
 export type Exported = { readonly meta: string; readonly snapshot: Uint8Array };
@@ -566,6 +569,12 @@ export class DurableScript {
 
 	run(source: string): Promise<Outcome> {
 		return this.exclusive(async () => {
+			if (this.options.preflight !== undefined) {
+				const checked = await this.options.preflight(source);
+
+				if (!checked.ok) return failure("TypeCheckFailed", checked.message);
+			}
+
 			const base = await baseFor(this.options.wasm);
 			const meta: Meta = {
 				programId: this.options.programId,

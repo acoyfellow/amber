@@ -250,7 +250,7 @@ export const stripAsyncAwait = (source: string): string => {
 
 const CONTROL_WORDS = new Set(["if", "for", "while", "with", "switch", "catch"]);
 
-const hasTopLevelReturn = (source: string): boolean => {
+export const hasTopLevelReturn = (source: string): boolean => {
 	const { code } = scan(source);
 	const fnBraceDepths: Array<number> = [];
 	const parenControl: Array<boolean> = [];
