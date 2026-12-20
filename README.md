@@ -128,6 +128,38 @@ After a crash the script continues from its last snapshot. Snapshots are taken a
 `external` call and at every loop slice, so the only work that can repeat is the script's own pure code
 and its `read` calls since then. The script can't touch the outside world except through tools.
 
+## Optional: type-check scripts before they start
+
+`@acoyfellow/amber/preflight` type-checks a script against `.d.ts` declarations for your `tool(...)`
+function with [`@tsrs/wasm`](https://tsrs.customer0.dev/) (the Rust port of tsc 7, as WASM) before
+`run()` writes any state. A script that calls an unknown tool, passes the wrong argument shape or misuses
+a declared result fails with `TypeCheckFailed` and tsc's message (with the script's own line and column),
+with no snapshot, alarm or tool call. It's opt-in: install `@tsrs/wasm@7.1.0` (an optional peer) and pass
+`preflight`. The runtime Schema check still guards every call.
+
+```ts
+import { loadModule } from "@tsrs/wasm";            // Node; on Workers import tsrs.wasm as a module
+import { toolDeclarations, typecheckPreflight } from "@acoyfellow/amber/preflight";
+
+const preflight = typecheckPreflight({
+  module: await loadModule(),
+  declarations: toolDeclarations({
+    list_issues: { args: "{}", result: "Array<{ id: number; title: string }>" },
+    ask_human: { args: "{ question: string }", result: "boolean" },
+    close_issue: { args: "{ id: number }", result: "void" },
+  }),
+});
+
+new DurableScript({ /* … */, preflight });
+// tool("close_issue", { id: issue.title }) -> Failed { error: "TypeCheckFailed",
+//   message: "line 3:… TS2322: Type 'string' is not assignable to type 'number'." }
+```
+
+A check runs in a fresh tsrs instance over in-memory files: about 18 ms median on Node 22
+(`npx tsx scripts/bench-preflight.ts`). Non-strict by default, because agent-written JavaScript rarely
+annotates parameters or catch variables; pass `strict: true` to tighten it. tsrs.wasm is about 10 MB, so
+check your Worker size limit before bundling it; it has not yet been exercised inside workerd.
+
 ## Inspect a frozen program, and gate its writes
 
 A paused program is a checkable statement of what the agent is about to do, so you can review the plan

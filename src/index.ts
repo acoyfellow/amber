@@ -23,5 +23,6 @@ export {
 	type Waiting,
 	WritesRefused,
 } from "./script";
+export type { Preflight, PreflightIssue, PreflightResult } from "./preflight";
 export { type Alarms, type Change, durableObjectStorage, type MemoryStorage, memoryStorage, type RemoteStore, remoteStorage, type ScriptStorage, type StorageMethods, storageMethods, type StoredValue } from "./storage";
 export { external, read, type Tool, type ToolContext, type Tools, write } from "./tools";
